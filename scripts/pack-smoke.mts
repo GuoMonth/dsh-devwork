@@ -32,7 +32,6 @@ try {
   const entry = record(await import(pathToFileURL(join(temporary, 'node_modules', string(pkg.name), string(pkg.main))).href))
   assert.equal(entry.name, 'dsh-devwork')
   assert.equal(typeof entry.apply, 'function')
-  assert.ok(!paths.includes('scripts/prepare-types.mts'), 'Development declaration correction must not be published')
   console.log(`Packed entry imported successfully: ${filename}; ${paths.length} files`)
 } finally {
   rmSync(temporary, { recursive: true, force: true })

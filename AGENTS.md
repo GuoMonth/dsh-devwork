@@ -1,7 +1,7 @@
 # Project instructions
 
 - Build DSH Devwork as a local desktop developer experience on DSH's public plugin APIs.
-- Support Node.js 24.x only. Do not add other Node major versions or a compatibility matrix.
+- Follow DSH 0.4.0-rc.1 Node engine baseline (^24.22.3 || >=26.13.1).
 - Use strict TypeScript 7 for all first-party code, including scripts. Validate external data from unknown; do not bypass checks with explicit any, blanket casts, or suppression comments. Favor clear types over elaborate type-level machinery.
 - Absorb Orca's engineering and interaction lessons; do not copy Orca source or depend on its runtime/services.
 - Preserve one primary Leader conversation. Favor a small useful coding/review flow over a general orchestration platform.
@@ -15,7 +15,7 @@
 - Use dependency injection for consumed services and Cordis effects for resources. Never import another feature's private UI components.
 - If adding a browser entry, isolate Host and Client TypeScript configurations and use documented DSH slots.
 - Acceptance commands must go through the official tool pipeline; retain permission, cancellation, and final-result semantics.
-- Keep the alpha.2 declaration correction (retained from rc.2) narrow and development-only. Reassess it on an upstream upgrade; do not disable library checking.
+- Keep library type checking enabled (skipLibCheck: false); do not add declaration patches unless an upstream bug requires a narrow, version-guarded workaround.
 - Keep README.md/README.zh.md, docs/releasing.md/docs/releasing.zh.md, and locale/en.json/locale/zh.json in sync.
 - Keep user needs/feedback (kind:request) separate from implementation/maintenance (kind:development), using one category per issue. Link product development tasks to their requests. PRs close development tasks; close requests only when user acceptance is satisfied. Follow CONTRIBUTING.md.
 - Run pnpm run verify and pnpm pack --dry-run for package changes. Add behavioral tests when actual product behavior is introduced.

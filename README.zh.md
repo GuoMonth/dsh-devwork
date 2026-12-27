@@ -21,7 +21,7 @@
 
 ## 开发与试装
 
-基线为 DSH **0.2.1-alpha.2**、Cordis **4.0.5-alpha.1**。仅支持 **Node.js 24.x**，使用 **pnpm 12.11.2**。源码和开发脚本均采用严格 TypeScript 7.0.2。
+基线为 DSH **0.4.0-rc.1**、Cordis **4.3.0**、React **19.3**。需要 **Node.js ^24.22.3 || >=26.13.1**，使用 **pnpm 12.11.2**。源码和开发脚本均采用严格 TypeScript 7.0.2。
 
 ```sh
 git clone https://github.com/GuoMonth/dsh-devwork.git

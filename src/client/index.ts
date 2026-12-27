@@ -8,7 +8,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 // Public remote declarations complete the independently compiled Client map.
 import type {} from '@deepseek-ai/dsh-api-session-controller/remote'
 import type {} from '@deepseek-ai/dsh-api-workspace-controller/remote'
-import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { createElement } from 'react'
 import { TaskPanel, TaskPanelView } from './task-panel.js'
 import type { TaskPanelSource } from './task-panel.js'
@@ -18,7 +18,7 @@ export type { SessionTaskViewProps, TaskPanelActions, TaskPanelData, TaskPanelLa
 
 const NS = 'dsh-devwork'
 type Key = 'start' | 'hint' | 'prompt' | 'panel' | 'create' | 'loading' | 'unavailable' | 'empty' | 'error' | 'session' | 'status' | 'blocked' | 'failed' | 'progress' | 'progressNone' | 'progressCompleted' | 'progressBlocked' | 'acceptance' | 'noAcceptance' | 'acceptancePending' | 'checks' | 'noChecks' | 'cleanup' | 'noCleanup' | 'artifacts' | 'noArtifacts' | 'pullRequest' | 'noPullRequest' | 'view' | 'authorize' | 'open' | 'continue' | 'expand' | 'collapse' | 'noSession' | 'noReason' | 'attempt' | 'children' | 'noTask'
-declare module '@deepseek-ai/dsh-client-ui-slots' { interface LocaleNamespaceMap { 'dsh-devwork': Key } }
+declare module '@deepseek-ai/dsh-client-ui-slots/client' { interface LocaleNamespaceMap { 'dsh-devwork': Key } }
 // Host integration provides taskPanelSource through the public Host bridge.
 declare module '@deepseek-ai/cordis' { interface Context { readonly taskPanelSource?: HostTaskPanelSource | undefined } }
 export const inject = ['slots', 'locale']

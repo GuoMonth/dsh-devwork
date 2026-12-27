@@ -6,7 +6,7 @@
 
 ## 要求
 
-源码基线为 DSH `0.2.1-alpha.2`，提交 `d743267388641bc76f17c45ce8b4c231aed1d32c`。
+源码基线为 DSH `0.4.0-rc.1`，提交 `a27af8b2726eccfcbdbffc1c79b5100248bb81bc`。
 
 | 约定 | 项目配置 |
 | --- | --- |
@@ -32,7 +32,7 @@ pnpm pack --dry-run
 
 这些检查覆盖严格 Host/Client/脚本/测试类型、任务中心领域与 Host 桥接行为、Client 边界、公开导出、bundle 元数据，以及独立消费项目导入预构建 tarball。测试使用 mock Provider，不证明真实 Provider 调用、模型规划、权限界面或原生桌面交互。正式发布前，应在目标 DSH 桌面端安装 tarball，验证任务面板、Session 操作、Artifact/PR 查看和用户授权流程。更换 DSH 基线后重新检查公开 API。
 
-alpha.2 声明修正仍仅用于开发，由 `scripts/prepare-types.mts` 负责版本守卫，不会进入发布包。上游声明变化时重新评估，并保持库检查开启。
+上游 DSH `0.4.0-rc.1` 已修复 `dsh-session-projection` 声明约束，不再需要本地声明补丁，同时继续保持 `skipLibCheck: false` 开启。
 
 ## GitHub alpha 发布
 
@@ -44,5 +44,5 @@ alpha workflow 构建 tarball 并创建 GitHub prerelease。npm 发布仍需维�
 
 ## 参考
 
-- [DSH bundle 元数据](https://github.com/deepseek-ai/deepseek-harness/blob/d743267388641bc76f17c45ce8b4c231aed1d32c/packages/bundle/agent-team-profile/package.json)
+- [DSH bundle 元数据](https://github.com/deepseek-ai/deepseek-harness/blob/a27af8b2726eccfcbdbffc1c79b5100248bb81bc/packages/bundle/README.zh.md)
 - [DSH 插件开发](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/user/develop/basic/index.zh.md)
