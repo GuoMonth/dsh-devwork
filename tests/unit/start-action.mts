@@ -6,7 +6,7 @@ import type { StartProps } from '../../lib/client/index.js'
 test('building the start request button is pure and exposes an explicit button action', () => {
   const unexpected = (): never => { throw new Error('Rendering must not edit a draft or submit a request') }
   const actions: StartProps['inputActions'] = {
-    captureInsertion: unexpected, insertText: unexpected, setDraft: unexpected, persistDraft: unexpected,
+    insertQuote: unexpected, captureInsertion: unexpected, insertText: unexpected, setDraft: unexpected, persistDraft: unexpected,
     addAttachments: unexpected, removeAttachment: unexpected, pruneAttachments: unexpected, submit: unexpected,
   }
   const element = StartAction({ inputActions: actions, t: key => `translated:${key}` })

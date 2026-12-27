@@ -6,7 +6,7 @@ import { runInNewContext } from 'node:vm'
 import { test } from 'node:test'
 import { Context, Service } from '@deepseek-ai/cordis'
 import type { SlotRegistry } from '@deepseek-ai/dsh-client-ui-renderer/client'
-import type { PropsRenderSlots } from '@deepseek-ai/dsh-client-ui-slots'
+import type { PropsRenderSlots } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createElement } from 'react'
 import { apply, bindTaskPanelActions, inject, StartAction } from '../lib/client/index.js'
@@ -20,14 +20,23 @@ import { record } from '../scripts/data.mts'
 const require = createRequire(import.meta.url)
 
 /** Evaluate the published closure-factory using a shared module table, no DOM. */
-function factory(path: string): unknown {
+function factory(path: string, modules = new Map<string, unknown>()): unknown {
   let loaded: unknown
-  runInNewContext(readFileSync(path, 'utf8'), { window: { __ModuleLoader__: {
+  runInNewContext(readFileSync(path, 'utf8'), { queueMicrotask, window: { __ModuleLoader__: {
     load(value: unknown) {
       const declaration = record(value)
       const create = declaration.factory
       assert.ok(typeof create === 'function')
-      const result: unknown = create((name: string): unknown => require(name))
+      const result: unknown = create((name: string): unknown => {
+        if (modules.has(name)) return modules.get(name)
+        if (name === '@deepseek-ai/dsh-client-ui-slots' || name === '@deepseek-ai/dsh-client-ui-slots/client') {
+          const exports = factory(require.resolve('@deepseek-ai/dsh-client-ui-slots/client'), modules)
+          modules.set('@deepseek-ai/dsh-client-ui-slots', exports)
+          modules.set('@deepseek-ai/dsh-client-ui-slots/client', exports)
+          return exports
+        }
+        return require(name)
+      })
       loaded = result
     },
   } } }, { timeout: 2000 })
@@ -205,6 +214,7 @@ test('UI is an editable explicit request, preserves insertion revision and never
     let submissions = 0
     const span = { start: 0, end: 0, draftRev: 7 }
     const actions: StartProps['inputActions'] = {
+      insertQuote: () => { throw new Error('Must not insert a quote') },
       captureInsertion: () => span,
       insertText: (value, captured) => { assert.equal(captured, span); insertions.push(value); return true },
       setDraft: () => { throw new Error('Must not replace the existing draft') },

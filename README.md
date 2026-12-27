@@ -21,7 +21,7 @@ See the [task-center domain model](docs/task-center.md) for the persisted states
 
 ## Develop and try the bundle
 
-Baseline: DSH **0.2.1-alpha.2**, Cordis **4.0.5-alpha.1**. Use **Node.js 24.x only** and **pnpm 12.11.2**. Source and development scripts use strict TypeScript 7.0.2.
+Baseline: DSH **0.4.0-rc.1**, Cordis **4.3.0**, React **19.3**. Requires **Node.js ^24.22.3 || >=26.13.1** and **pnpm 12.11.2**. Source and development scripts use strict TypeScript 7.0.2.
 
 ```sh
 git clone https://github.com/GuoMonth/dsh-devwork.git

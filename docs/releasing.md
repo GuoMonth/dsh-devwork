@@ -6,7 +6,7 @@ This is a third-party DSH bundle, not a profile or an official DSH distribution.
 
 ## Requirements
 
-The source baseline is DSH `0.2.1-alpha.2`, commit `d743267388641bc76f17c45ce8b4c231aed1d32c`.
+The source baseline is DSH `0.4.0-rc.1`, commit `a27af8b2726eccfcbdbffc1c79b5100248bb81bc`.
 
 | Contract | Project configuration |
 | --- | --- |
@@ -32,7 +32,7 @@ pnpm pack --dry-run
 
 These checks cover strict Host/Client/script/test types, task-center domain and Host bridge behavior, Client boundary scenarios, public exports, bundle metadata and importing the prebuilt tarball in an independent consumer. They use mock providers and do not prove real provider calls, model planning, permission UI or native desktop interaction. Before a release, install the tarball in the target DSH desktop and verify the task panel, Session actions, Artifact/PR views and user authorization flow. Recheck the public API whenever the DSH baseline changes.
 
-The alpha.2 declaration correction remains development-only and is guarded by `scripts/prepare-types.mts`; it is not included in the package. Reassess that correction when the upstream declaration changes, and keep library checking enabled.
+Upstream DSH `0.4.0-rc.1` fixed the `dsh-session-projection` declaration constraint, so no local declaration patch is needed while keeping `skipLibCheck: false` enabled.
 
 ## GitHub alpha release
 
@@ -44,5 +44,5 @@ The alpha workflow builds a tarball and creates a GitHub prerelease. npm publica
 
 ## References
 
-- [DSH bundle metadata](https://github.com/deepseek-ai/deepseek-harness/blob/d743267388641bc76f17c45ce8b4c231aed1d32c/packages/bundle/agent-team-profile/package.json)
+- [DSH bundle metadata](https://github.com/deepseek-ai/deepseek-harness/blob/a27af8b2726eccfcbdbffc1c79b5100248bb81bc/packages/bundle/README.md)
 - [DSH plugin development](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/user/develop/basic/index.md)
