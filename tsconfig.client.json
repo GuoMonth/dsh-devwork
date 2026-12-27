@@ -1,10 +1,17 @@
 {
-  "extends": "./tsconfig.json",
+  "extends": "./tsconfig.host.json",
   "compilerOptions": {
     "rootDir": "src",
     "outDir": "lib",
+    "tsBuildInfoFile": "node_modules/.cache/dsh-devwork/client.tsbuildinfo",
     "lib": ["ES2024", "DOM", "DOM.Iterable", "ESNext.Disposable"],
     "types": ["react", "react-dom"]
   },
-  "include": ["src/client/**/*.ts"]
+  "include": [
+    "src/client/**/*.ts",
+    "src/task-center/tree.ts",
+    "src/task-center/panel.ts",
+    "src/task-center/types.ts"
+  ],
+  "exclude": []
 }

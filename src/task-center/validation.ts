@@ -74,7 +74,12 @@ function parseCommit(value: unknown): ArtifactCommit {
 
 function parseOptionalCommit(value: unknown): ArtifactCommit | undefined { return value === undefined ? undefined : parseCommit(value) }
 
-function parseReview(value: unknown): { readonly status: DeliveryReviewStatus; readonly summary: string | null; readonly updatedAt: string | null } {
+interface ParsedReview {
+  readonly status: DeliveryReviewStatus
+  readonly summary: string | null
+  readonly updatedAt: string | null
+}
+function parseReview(value: unknown): ParsedReview {
   const item = record(value)
   fields(item, ['status'], ['summary', 'updatedAt'])
   const updatedAt = nullableOptionalText(item.updatedAt) ?? null
@@ -90,7 +95,18 @@ export function parseCommand(input: unknown): TaskCommand {
       return { type: value.type, tasks: list(value.tasks).map(parseRegistration) }
     case 'task.create':
       fields(value, ['type', 'id', 'parentId', 'title', 'goal', 'scope', 'acceptance', 'dependencyIds'], ['workingDirectory', 'executionBoundary'])
-      return { type: value.type, id: text(value.id), parentId: nullableText(value.parentId), title: text(value.title), goal: text(value.goal), scope: textList(value.scope), acceptance: textList(value.acceptance), dependencyIds: textList(value.dependencyIds), workingDirectory: value.workingDirectory === undefined ? null : nullableText(value.workingDirectory), executionBoundary: value.executionBoundary === undefined ? null : nullableText(value.executionBoundary) }
+      return {
+        type: value.type,
+        id: text(value.id),
+        parentId: nullableText(value.parentId),
+        title: text(value.title),
+        goal: text(value.goal),
+        scope: textList(value.scope),
+        acceptance: textList(value.acceptance),
+        dependencyIds: textList(value.dependencyIds),
+        workingDirectory: value.workingDirectory === undefined ? null : nullableText(value.workingDirectory),
+        executionBoundary: value.executionBoundary === undefined ? null : nullableText(value.executionBoundary),
+      }
     case 'task.reparent':
       fields(value, ['type', 'taskId', 'parentId'])
       return { type: value.type, taskId: text(value.taskId), parentId: nullableText(value.parentId) }
@@ -132,7 +148,14 @@ export function parseCommand(input: unknown): TaskCommand {
     case 'artifact.sync':
       fields(value, ['type', 'artifactId'], ['source', 'commit', 'checks', 'uri'])
       if (value.source === undefined && value.commit === undefined && value.checks === undefined && value.uri === undefined) throw new TaskDomainError('Artifact sync requires metadata')
-      return { type: value.type, artifactId: text(value.artifactId), source: parseOptionalSource(value.source), commit: parseOptionalCommit(value.commit), checks: parseOptionalChecks(value.checks), uri: optionalText(value.uri) }
+      return {
+        type: value.type,
+        artifactId: text(value.artifactId),
+        source: parseOptionalSource(value.source),
+        commit: parseOptionalCommit(value.commit),
+        checks: parseOptionalChecks(value.checks),
+        uri: optionalText(value.uri),
+      }
     case 'artifact.transition':
       fields(value, ['type', 'artifactId', 'status'])
       return { type: value.type, artifactId: text(value.artifactId), status: choice(value.status, ['draft', 'ready', 'accepted', 'superseded']) }
@@ -171,7 +194,18 @@ export function parseCommand(input: unknown): TaskCommand {
 function parseRegistration(input: unknown): TaskRegistration {
   const value = record(input)
   fields(value, ['id', 'parentId', 'title', 'goal', 'scope', 'acceptance', 'dependencyIds', 'workingDirectory', 'executionBoundary', 'sessionId'])
-  return { id: text(value.id), parentId: nullableText(value.parentId), title: text(value.title), goal: text(value.goal), scope: textList(value.scope), acceptance: textList(value.acceptance), dependencyIds: textList(value.dependencyIds), workingDirectory: nullableText(value.workingDirectory), executionBoundary: nullableText(value.executionBoundary), sessionId: text(value.sessionId) }
+  return {
+    id: text(value.id),
+    parentId: nullableText(value.parentId),
+    title: text(value.title),
+    goal: text(value.goal),
+    scope: textList(value.scope),
+    acceptance: textList(value.acceptance),
+    dependencyIds: textList(value.dependencyIds),
+    workingDirectory: nullableText(value.workingDirectory),
+    executionBoundary: nullableText(value.executionBoundary),
+    sessionId: text(value.sessionId),
+  }
 }
 
 function list(value: unknown): unknown[] {

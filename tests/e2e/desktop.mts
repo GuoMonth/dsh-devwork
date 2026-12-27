@@ -109,7 +109,7 @@ function ownRecord(value: unknown): value is Record<string, unknown> {
 
 function isBooleanRecord<Key extends string>(value: unknown, keys: readonly Key[]): value is Record<Key, boolean> {
   if (!ownRecord(value)) return false
-  return keys.every((key) => typeof value[key] === 'boolean')
+  return keys.every(key => typeof value[key] === 'boolean')
 }
 
 function isDriverRun(value: unknown): value is RealE2EDriver['run'] {
@@ -123,11 +123,28 @@ function parseDriverResult(value: unknown): DriverResult {
   const evidence = value.evidence
   if (!ownRecord(evidence)) throw new Error('Real desktop driver did not return evidence files')
   const readPaths = (candidate: unknown, name: string): readonly string[] => {
-    if (!Array.isArray(candidate) || candidate.length === 0 || candidate.some((entry) => typeof entry !== 'string' || entry.trim().length === 0)) throw new Error(`Real desktop driver evidence.${name} must be a non-empty path array`)
-    return candidate.map((entry) => entry.trim())
+    if (!Array.isArray(candidate) || candidate.length === 0) {
+      throw new Error(`Real desktop driver evidence.${name} must be a non-empty path array`)
+    }
+    const paths: string[] = []
+    for (const entry of candidate) {
+      if (typeof entry !== 'string' || entry.trim().length === 0) {
+        throw new Error(`Real desktop driver evidence.${name} must be a non-empty path array`)
+      }
+      paths.push(entry.trim())
+    }
+    return paths
   }
-  const notes = value.notes
-  if (notes !== undefined && (!Array.isArray(notes) || notes.some((entry) => typeof entry !== 'string'))) throw new Error('Real desktop driver notes must be a string array')
+  let parsedNotes: readonly string[] | undefined
+  if (value.notes !== undefined) {
+    if (!Array.isArray(value.notes)) throw new Error('Real desktop driver notes must be a string array')
+    const list: string[] = []
+    for (const entry of value.notes) {
+      if (typeof entry !== 'string') throw new Error('Real desktop driver notes must be a string array')
+      list.push(entry)
+    }
+    parsedNotes = list
+  }
   return {
     checkpoints: {
       definition: checkpoints.definition,
@@ -141,8 +158,12 @@ function parseDriverResult(value: unknown): DriverResult {
       cleanup: checkpoints.cleanup,
       failureEvidence: checkpoints.failureEvidence,
     },
-    evidence: { screenshots: readPaths(evidence.screenshots, 'screenshots'), logs: readPaths(evidence.logs, 'logs'), artifacts: readPaths(evidence.artifacts, 'artifacts') },
-    notes: notes === undefined ? undefined : [...notes],
+    evidence: {
+      screenshots: readPaths(evidence.screenshots, 'screenshots'),
+      logs: readPaths(evidence.logs, 'logs'),
+      artifacts: readPaths(evidence.artifacts, 'artifacts'),
+    },
+    notes: parsedNotes,
   }
 }
 
@@ -236,7 +257,7 @@ async function evidenceFilesExist(evidence: EvidenceFiles): Promise<void> {
 }
 
 function allCheckpointsPassed(checkpoints: Checkpoints): boolean {
-  return requiredCheckpoints.every((name) => checkpoints[name])
+  return requiredCheckpoints.every(name => checkpoints[name])
 }
 
 async function loadDriver(path: string): Promise<RealE2EDriver> {
@@ -260,7 +281,7 @@ await test('real DSH desktop acceptance (desktop/provider prerequisites are expl
       `plugin=${checked.pluginVersion ?? 'unknown'}`,
       `model=${checked.modelName ?? 'unknown'}`,
       `provider=${checked.provider ?? 'unknown'}`,
-      ...checked.missing.map((item) => `missing=${item}`),
+      ...checked.missing.map(item => `missing=${item}`),
     ])
     assert.fail(`${reason}. Evidence: ${reportPath}`)
   }
@@ -270,12 +291,23 @@ await test('real DSH desktop acceptance (desktop/provider prerequisites are expl
   try {
     const driver = await loadDriver(driverPath)
     const environment: Record<string, string> = {}
-    for (const [key, value] of Object.entries(process.env)) if (value !== undefined && !/TOKEN|KEY|SECRET|PASSWORD/i.test(key)) environment[key] = value
+    for (const [key, value] of Object.entries(process.env)) {
+      if (value !== undefined && !/TOKEN|KEY|SECRET|PASSWORD/i.test(key)) environment[key] = value
+    }
     const result = parseDriverResult(await driver.run({ artifactDirectory, environment }))
     await evidenceFilesExist(result.evidence)
     const status: AcceptanceStatus = allCheckpointsPassed(result.checkpoints) ? 'passed' : 'failed'
     const notes = result.notes ?? []
-    await writeReport({ schemaVersion: 1, status, startedAt, finishedAt: new Date().toISOString(), preflight: checked, checkpoints: result.checkpoints, evidence: result.evidence, notes })
+    await writeReport({
+      schemaVersion: 1,
+      status,
+      startedAt,
+      finishedAt: new Date().toISOString(),
+      preflight: checked,
+      checkpoints: result.checkpoints,
+      evidence: result.evidence,
+      notes,
+    })
     await writeLog([
       `status=${status}`,
       `node=${checked.nodeVersion}`,
@@ -284,7 +316,7 @@ await test('real DSH desktop acceptance (desktop/provider prerequisites are expl
       `plugin=${checked.pluginVersion ?? 'unknown'}`,
       `model=${checked.modelName ?? 'unknown'}`,
       `provider=${checked.provider ?? 'unknown'}`,
-      ...notes.map((item) => `note=${item}`),
+      ...notes.map(item => `note=${item}`),
     ])
     assert.equal(status, 'passed', `Real desktop acceptance checkpoints incomplete. Evidence: ${reportPath}`)
   } catch (error) {

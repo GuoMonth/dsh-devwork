@@ -26,7 +26,13 @@ export function taskTree(view: TaskProjection): readonly TaskTreeNode[] {
       progress.cancelled += child.progress.cancelled + Number(child.task.status === 'cancelled')
       progress.blocked += child.progress.blocked + Number(child.task.status === 'blocked')
     }
-    return { task, session: sessions.get(task.id) ?? null, parentSessionId: task.parentId === null ? null : sessions.get(task.parentId)?.id ?? null, children, progress }
+    return {
+      task,
+      session: sessions.get(task.id) ?? null,
+      parentSessionId: task.parentId === null ? null : sessions.get(task.parentId)?.id ?? null,
+      children,
+      progress,
+    }
   }
   return (groups.get(null) ?? []).map(node)
 }

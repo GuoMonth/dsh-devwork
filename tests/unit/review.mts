@@ -10,7 +10,7 @@ function file(text: string): WorkspaceEntry {
   return { kind: 'file', mode: 0, bytes: Buffer.from(text) }
 }
 
-test('review retains exact text and distinguishes an empty file from a deletion', () => {
+void test('review retains exact text and distinguishes an empty file from a deletion', () => {
   const before = manifest(file('return a - b\n'))
   assert.deepEqual(fileDiff(before, manifest(file('return a + b')), 'math.ts'), {
     path: 'math.ts', before: { kind: 'file', mode: 0, bytes: 13 }, after: { kind: 'file', mode: 0, bytes: 12 },
@@ -20,7 +20,7 @@ test('review retains exact text and distinguishes an empty file from a deletion'
   assert.deepEqual(fileDiff(before, manifest(), 'math.ts').after, { kind: 'absent' })
 })
 
-test('review refuses text anchors for binary, invalid UTF-8 and symlink contents', () => {
+void test('review refuses text anchors for binary, invalid UTF-8 and symlink contents', () => {
   const entries: WorkspaceEntry[] = [
     { kind: 'file', mode: 0, bytes: Buffer.from([0]) },
     { kind: 'file', mode: 0, bytes: Buffer.from([0xff]) },
@@ -31,7 +31,7 @@ test('review refuses text anchors for binary, invalid UTF-8 and symlink contents
   }
 })
 
-test('feedback line numbers preserve blank lines without inventing a final line', () => {
+void test('feedback line numbers preserve blank lines without inventing a final line', () => {
   assert.deepEqual(contentLines(''), [])
   assert.deepEqual(contentLines('\n'), [''])
   assert.deepEqual(contentLines('first\n\nlast\n'), ['first', '', 'last'])

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { GitHubProvider, GitLabProvider, MemoryTaskLogStore, MockDeliveryProvider, TaskDeliveryService, TaskDomainError, TaskRepository, authorizeMerge } from '../../lib/task-center/index.js'
+import { GitHubProvider, GitLabProvider, MemoryTaskLogStore, MockDeliveryProvider, TaskDeliveryService, TaskRepository, authorizeMerge } from '../../lib/task-center/index.js'
 import type { CleanupAdapter, CleanupInspection } from '../../lib/task-center/index.js'
 import type { FetchLike } from '../../lib/task-center/providers/http.js'
 
@@ -27,7 +27,7 @@ async function setup() {
   return { repository, provider, cleanup, service, integration }
 }
 
-test('mock delivery creates idempotently, refreshes checks/reviews and preserves network uncertainty', async () => {
+void test('mock delivery creates idempotently, refreshes checks/reviews and preserves network uncertainty', async () => {
   const { service, provider, integration } = await setup()
   const duplicate = await service.createIntegration({ id: 'different-id', taskId: 'task', provider: 'github', title: 'Task', repository: 'owner/repo', sourceRef: 'feature/task', targetRef: 'main', headSha: 'abc' })
   assert.equal(duplicate.integrations.length, 1)
@@ -44,7 +44,7 @@ test('mock delivery creates idempotently, refreshes checks/reviews and preserves
   assert.match(uncertain.integrations[0]?.syncError ?? '', /mock network/)
 })
 
-test('unknown delivery provider marks persisted integration uncertain without erasing its last state', async () => {
+void test('unknown delivery provider marks persisted integration uncertain without erasing its last state', async () => {
   const repository = new TaskRepository(new MemoryTaskLogStore(), () => at)
   await repository.dispatch(createTask())
   await repository.dispatch({ type: 'integration.create', id: 'integration', taskId: 'task', artifactId: null, provider: 'gitlab', url: 'https://gitlab.test/owner/repo/-/merge_requests/4', providerRef: '4', repository: 'owner/repo', ref: 'feature/task', targetRef: 'main', headSha: 'abc' })
@@ -59,7 +59,7 @@ test('unknown delivery provider marks persisted integration uncertain without er
   assert.match(integration?.syncError ?? '', /No delivery provider configured/)
 })
 
-test('merge requires trusted authorization and current head binding', async () => {
+void test('merge requires trusted authorization and current head binding', async () => {
   const { service, provider, integration } = await setup()
   await assert.rejects(() => service.merge(integration.id, true), /trusted user authorization/)
   provider.set(integration.providerRef, { repository: 'owner/repo', sourceRef: 'feature/task', targetRef: 'main', headSha: 'new-head', status: 'approved', checks: { status: 'passing', summary: 'ok', updatedAt: at.toISOString() } })
@@ -69,15 +69,15 @@ test('merge requires trusted authorization and current head binding', async () =
   assert.equal(latest.integrations[0]?.headSha, 'new-head')
 })
 
-test('cleanup retains dirty, unknown, closed and failed delivery workspaces and is idempotent after release', async () => {
+void test('cleanup retains dirty, unknown, closed and failed delivery workspaces and is idempotent after release', async () => {
   const { service, provider, cleanup, repository, integration } = await setup()
-  const lease = await repository.dispatch({ type: 'lease.reserve', id: 'lease', taskId: 'task', path: '/tmp/task', kind: 'worktree' })
+  await repository.dispatch({ type: 'lease.reserve', id: 'lease', taskId: 'task', path: '/tmp/task', kind: 'worktree' })
   await repository.dispatch({ type: 'lease.activate', leaseId: 'lease' })
   cleanup.state = { owned: true, clean: false, pushed: true, fullyDelivered: true, status: 'dirty' }
   let receipt = await service.cleanup({ taskId: 'task', leaseId: 'lease', integrationId: integration.id, acceptancePassed: true })
   assert.equal(receipt.cleaned, false)
   cleanup.state = { owned: true, clean: true, pushed: true, fullyDelivered: true, status: 'ready' }
-  let blocked = await service.cleanup({ taskId: 'task', leaseId: 'lease', integrationId: integration.id, acceptancePassed: true })
+  const blocked = await service.cleanup({ taskId: 'task', leaseId: 'lease', integrationId: integration.id, acceptancePassed: true })
   assert.equal(blocked.cleaned, false)
   provider.set(integration.providerRef, { repository: 'owner/repo', sourceRef: 'feature/task', targetRef: 'main', headSha: 'abc', status: 'approved', checks: { status: 'passing', summary: 'ok', updatedAt: at.toISOString() }, review: { status: 'approved', summary: 'approved', updatedAt: at.toISOString() } })
   await service.refresh(integration.id)
@@ -89,7 +89,7 @@ test('cleanup retains dirty, unknown, closed and failed delivery workspaces and 
   assert.equal(repeated.alreadyReleased, true)
 })
 
-test('GitHub adapter sends documented create, refresh and merge contracts without exposing credentials', async () => {
+void test('GitHub adapter sends documented create, refresh and merge contracts without exposing credentials', async () => {
   const requests: { url: string; method: string; body: string | undefined; authorization: string | null }[] = []
   const responses: unknown[] = [
     { number: 7, html_url: 'https://github.com/owner/repo/pull/7', state: 'open', draft: false, head: { ref: 'feature', sha: 'abc' }, base: { ref: 'main' }, merged_at: null, closed_at: null },
@@ -116,7 +116,7 @@ test('GitHub adapter sends documented create, refresh and merge contracts withou
   assert.ok(requests.every(request => !request.url.includes('secret-token')))
 })
 
-test('GitLab adapter sends documented create, refresh and merge contracts', async () => {
+void test('GitLab adapter sends documented create, refresh and merge contracts', async () => {
   const requests: { url: string; method: string; body: string | undefined; privateToken: string | null }[] = []
   const responses: unknown[] = [
     { iid: 4, web_url: 'https://gitlab.test/owner/repo/-/merge_requests/4', state: 'opened', draft: false, source_branch: 'feature', target_branch: 'main', sha: 'abc', merged_at: null, closed_at: null, detailed_merge_status: 'checking' },

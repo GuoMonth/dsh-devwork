@@ -25,13 +25,19 @@ export interface TaskPanelHostProviders {
 /** Optional bridges for navigation and presentation owned by the embedding Host. */
 export interface TaskPanelHostOperations {
   /** Open the real external Session after the task identity has been checked. */
-  readonly openSession?: ((externalSessionId: string, taskId: string, view: TaskPanelViewContext, signal: AbortSignal) => void | Promise<void>) | undefined
+  readonly openSession?: (
+    (externalSessionId: string, taskId: string, view: TaskPanelViewContext, signal: AbortSignal) => void | Promise<void>
+  ) | undefined
   /** Open an Artifact or Integration URL in the Host-owned viewer. */
-  readonly view?: ((target: TaskArtifact | IntegrationRef, view: TaskPanelViewContext, signal: AbortSignal) => void | Promise<void>) | undefined
+  readonly view?: (
+    (target: TaskArtifact | IntegrationRef, view: TaskPanelViewContext, signal: AbortSignal) => void | Promise<void>
+  ) | undefined
   /** Produce a validated task definition from the selected Session request. */
-  readonly createInput?: ((sessionId: string, view: TaskPanelViewContext, signal: AbortSignal) => unknown | Promise<unknown>) | undefined
+  readonly createInput?: ((sessionId: string, view: TaskPanelViewContext, signal: AbortSignal) => unknown) | undefined
   /** Called only after an explicit user action; the callback performs trusted handoff. */
-  readonly authorizeMerge?: ((integration: IntegrationRef, view: TaskPanelViewContext, signal: AbortSignal) => void | Promise<void>) | undefined
+  readonly authorizeMerge?: (
+    (integration: IntegrationRef, view: TaskPanelViewContext, signal: AbortSignal) => void | Promise<void>
+  ) | undefined
 }
 
 export interface TaskPanelHostOptions extends TaskPanelHostOperations {
@@ -88,7 +94,12 @@ export class TaskPanelHost extends Service {
 
   constructor(ctx: Context, options: TaskPanelHostOptions = {}) {
     super(ctx, 'taskPanelHost')
-    this.operations = { createInput: options.createInput, openSession: options.openSession, view: options.view, authorizeMerge: options.authorizeMerge }
+    this.operations = {
+      createInput: options.createInput,
+      openSession: options.openSession,
+      view: options.view,
+      authorizeMerge: options.authorizeMerge,
+    }
     this.workingDirectory = options.workingDirectory
     this.lifetime = new AbortController()
     const parentSignal = options.signal
@@ -96,9 +107,9 @@ export class TaskPanelHost extends Service {
       this.stopParentSignal = undefined
       if (parentSignal?.aborted) this.lifetime.abort(parentSignal.reason)
     } else {
-      const onAbort = () => this.lifetime.abort(parentSignal.reason)
+      const onAbort = () => { this.lifetime.abort(parentSignal.reason) }
       parentSignal.addEventListener('abort', onAbort, { once: true })
-      this.stopParentSignal = () => parentSignal.removeEventListener('abort', onAbort)
+      this.stopParentSignal = () => { parentSignal.removeEventListener('abort', onAbort) }
     }
 
     const providers = options.providers ?? options.execution
@@ -112,7 +123,8 @@ export class TaskPanelHost extends Service {
       const execution = new TaskExecutionEngine({ repository, providers: engineProviders, signal: this.lifetime.signal })
       this.execution = execution
       const deliveryProviders = options.deliveryProviders ?? options.providers?.delivery ?? []
-      this.delivery = new TaskDeliveryService(repository, deliveryProviders, options.cleanup === undefined ? {} : { cleanup: options.cleanup })
+      const deliveryOptions = options.cleanup === undefined ? {} : { cleanup: options.cleanup }
+      this.delivery = new TaskDeliveryService(repository, deliveryProviders, deliveryOptions)
       this.snapshot = { kind: 'loading' }
       void this.loadSnapshot()
     } else {
@@ -147,19 +159,21 @@ export class TaskPanelHost extends Service {
   }
 
   private makeSource(selectedSessionId: string | undefined): ScopedSource {
-    const host = this
     const scoped: ScopedSource = {
       selectedSessionId,
-      forSession: sessionId => host.makeSource(sessionId),
-      getSnapshot: view => host.dataFor(selectedSessionId ?? view.sessionId),
-      subscribe: (_view, listener) => host.subscribe(listener),
+      forSession: sessionId => this.makeSource(sessionId),
+      getSnapshot: view => this.dataFor(selectedSessionId ?? view.sessionId),
+      subscribe: (_view, listener) => this.subscribe(listener),
       actions: {
-        create: async (view, input) => { await host.create(selectedSessionId ?? view.sessionId ?? null, input === undefined ? await host.createInput(selectedSessionId ?? view.sessionId ?? null, view) : input) },
-        open: (taskId, sessionId, view) => host.open(taskId, sessionId, view),
-        continue: async (taskId, sessionId, view) => { await host.continue(taskId, sessionId, view) },
-        view: (target, view) => host.view(target, view),
-        authorize: async (integrationId, view) => { await host.authorize(integrationId, view) },
-        merge: async (integrationId, authorization, view) => { await host.merge(integrationId, authorization, view) },
+        create: async (view, input) => {
+          const sessionId = selectedSessionId ?? view.sessionId ?? null
+          await this.create(sessionId, input === undefined ? await this.createInput(sessionId, view) : input)
+        },
+        open: (taskId, sessionId, view) => this.open(taskId, sessionId, view),
+        continue: async (taskId, sessionId, view) => { await this.continue(taskId, sessionId, view) },
+        view: (target, view) => this.view(target, view),
+        authorize: async (integrationId, view) => { await this.authorize(integrationId, view) },
+        merge: async (integrationId, authorization, view) => { await this.merge(integrationId, authorization, view) },
       },
     }
     return scoped
@@ -169,7 +183,9 @@ export class TaskPanelHost extends Service {
     if (this.disposed) return { kind: 'unavailable', message: 'Task source unloaded.' }
     if (this.snapshot.kind !== 'ready' || selectedSessionId === undefined) return this.snapshot
     const sessions = this.snapshot.projection.sessions
-    if (sessions.length > 0 && !sessions.some(session => session.id === selectedSessionId || session.externalSessionId === selectedSessionId)) {
+    const matchesSession = (session: { readonly id: string; readonly externalSessionId: string | null }) =>
+      session.id === selectedSessionId || session.externalSessionId === selectedSessionId
+    if (sessions.length > 0 && !sessions.some(matchesSession)) {
       return { kind: 'ready', projection: { ...this.snapshot.projection, tasks: [], sessions: [], attempts: [], artifacts: [], integrations: [], leases: [] } }
     }
     return this.snapshot
@@ -207,7 +223,7 @@ export class TaskPanelHost extends Service {
   private async createInput(sessionId: string | null, view: TaskPanelViewContext, signal?: AbortSignal): Promise<unknown> {
     if (sessionId === null || sessionId.trim().length === 0) throw new TaskDomainError('Create requires a selected Leader Session')
     if (this.operations.createInput === undefined) throw new TaskDomainError('Task creation input is unavailable; configure a Host planner or createInput adapter')
-    return this.operations.createInput(sessionId, view, this.signal(signal))
+    return await this.operations.createInput(sessionId, view, this.signal(signal))
   }
 
   private normalizeDefinition(value: TaskDefinition, workingDirectory: string | null): TaskDefinition {
@@ -297,7 +313,12 @@ export class TaskPanelHost extends Service {
     if (this.operations.authorizeMerge !== undefined) await this.operations.authorizeMerge(integration, view, fused)
   }
 
-  async merge(integrationId: string, authorization: unknown, _view: TaskPanelViewContext = {}, signal?: AbortSignal): Promise<TaskProjection> {
+  async merge(
+    integrationId: string,
+    authorization: unknown,
+    _view: TaskPanelViewContext = {},
+    signal?: AbortSignal,
+  ): Promise<TaskProjection> {
     if (this.delivery === null) throw new TaskDomainError('Delivery provider unavailable; merge remains unavailable')
     const projection = await this.delivery.merge(integrationId, authorization, this.signal(signal))
     if (!this.disposed) { this.snapshot = { kind: 'ready', projection }; this.notify() }
@@ -322,10 +343,23 @@ export class TaskPanelHost extends Service {
   /** Read the last Host-owned data without exposing the repository to Client code. */
   getSnapshot(): TaskPanelData { return this.snapshot }
 
-  createTask(sessionId: string, input: TaskPanelCreateInput, signal?: AbortSignal): Promise<TaskProjection> { return this.create(sessionId, input, signal) }
-  openTask(taskId: string, sessionId: string | null, view: TaskPanelViewContext = {}, signal?: AbortSignal): Promise<void> { return this.open(taskId, sessionId, view, signal) }
-  continueTask(taskId: string, sessionId: string | null, view: TaskPanelViewContext = {}, signal?: AbortSignal): Promise<TaskProjection> { return this.continue(taskId, sessionId, view, signal) }
-  viewTarget(target: TaskArtifact | IntegrationRef, view: TaskPanelViewContext = {}, signal?: AbortSignal): Promise<void> { return this.view(target, view, signal) }
+  createTask(sessionId: string, input: TaskPanelCreateInput, signal?: AbortSignal): Promise<TaskProjection> {
+    return this.create(sessionId, input, signal)
+  }
+  openTask(taskId: string, sessionId: string | null, view: TaskPanelViewContext = {}, signal?: AbortSignal): Promise<void> {
+    return this.open(taskId, sessionId, view, signal)
+  }
+  continueTask(
+    taskId: string,
+    sessionId: string | null,
+    view: TaskPanelViewContext = {},
+    signal?: AbortSignal,
+  ): Promise<TaskProjection> {
+    return this.continue(taskId, sessionId, view, signal)
+  }
+  viewTarget(target: TaskArtifact | IntegrationRef, view: TaskPanelViewContext = {}, signal?: AbortSignal): Promise<void> {
+    return this.view(target, view, signal)
+  }
 
   dispose(): void {
     if (this.disposed) return

@@ -1,11 +1,25 @@
 {
-  "extends": "./tsconfig.json",
+  "extends": "./tsconfig.host.json",
   "compilerOptions": {
     "rootDir": ".",
-    "noEmit": true,
-    "declaration": false,
+    "outDir": "node_modules/.cache/dsh-devwork/tests",
+    "tsBuildInfoFile": "node_modules/.cache/dsh-devwork/tests.tsbuildinfo",
+    "emitDeclarationOnly": true,
     "allowImportingTsExtensions": true,
     "erasableSyntaxOnly": true
   },
-  "include": ["tests/entrypoints.mts", "tests/unit/review.mts", "tests/unit/workspace.mts", "tests/unit/task-center.mts", "tests/integration/**/*.mts", "tests/e2e/**/*.mts"]
+  "include": [
+    "tests/entrypoints.mts",
+    "tests/unit/review.mts",
+    "tests/unit/workspace.mts",
+    "tests/unit/task-center.mts",
+    "tests/integration/**/*.mts",
+    "tests/e2e/**/*.mts"
+  ],
+  "exclude": [],
+  "references": [
+    {
+      "path": "./tsconfig.host.json"
+    }
+  ]
 }

@@ -12,12 +12,21 @@ export interface TaskLogStore {
 export class MemoryTaskLogStore implements TaskLogStore {
   private value: unknown = { version: 1, events: [] }
 
-  async load(): Promise<unknown> { return structuredClone(this.value) }
+  load(): Promise<unknown> { return Promise.resolve(structuredClone(this.value)) }
 
-  async save(log: TaskLog, expectedRevision: number): Promise<void> {
-    if (replay(parseTaskLog(this.value)).revision !== expectedRevision) throw new TaskDomainError('Task log changed; reload before writing')
-    if (replay(parseTaskLog(log)).revision !== expectedRevision + 1) throw new TaskDomainError('Expected one new task event')
-    this.value = structuredClone(log)
+  save(log: TaskLog, expectedRevision: number): Promise<void> {
+    try {
+      if (replay(parseTaskLog(this.value)).revision !== expectedRevision) {
+        throw new TaskDomainError('Task log changed; reload before writing')
+      }
+      if (replay(parseTaskLog(log)).revision !== expectedRevision + 1) {
+        throw new TaskDomainError('Expected one new task event')
+      }
+      this.value = structuredClone(log)
+      return Promise.resolve()
+    } catch (error) {
+      return Promise.reject(error instanceof Error ? error : new Error(String(error)))
+    }
   }
 }
 

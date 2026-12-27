@@ -5,7 +5,7 @@ import { MemoryTaskLogStore, TaskDomainError, TaskRepository, parseTaskLog, repl
 const at = new Date('2026-10-14T00:00:00.000Z')
 const create = (id: string, parentId: string | null = null, dependencyIds: string[] = []) => ({ type: 'task.create' as const, id, parentId, title: `Task ${id}`, goal: `Goal ${id}`, scope: ['src'], acceptance: ['check'], dependencyIds })
 
-test('task repository persists a one-primary-session task and retry attempts', async () => {
+void test('task repository persists a one-primary-session task and retry attempts', async () => {
   const store = new MemoryTaskLogStore()
   const repo = new TaskRepository(store, () => at)
   let view = await repo.dispatch(create('root'))
@@ -20,7 +20,7 @@ test('task repository persists a one-primary-session task and retry attempts', a
   assert.equal((await repo.snapshot()).revision, 5)
 })
 
-test('repository serializes concurrent commands and preserves every event', async () => {
+void test('repository serializes concurrent commands and preserves every event', async () => {
   const repo = new TaskRepository(new MemoryTaskLogStore(), () => at)
   await repo.dispatch(create('root'))
   await Promise.all([
@@ -32,7 +32,7 @@ test('repository serializes concurrent commands and preserves every event', asyn
   assert.deepEqual(view.tasks.map(task => task.id), ['root', 'child-a', 'child-b'])
 })
 
-test('blocked tasks retain a reason and dependencies gate activation', async () => {
+void test('blocked tasks retain a reason and dependencies gate activation', async () => {
   const repo = new TaskRepository(new MemoryTaskLogStore(), () => at)
   await repo.dispatch(create('dependency'))
   await repo.dispatch(create('consumer', null, ['dependency']))
@@ -45,7 +45,7 @@ test('blocked tasks retain a reason and dependencies gate activation', async () 
   assert.equal(resumed.tasks.find(task => task.id === 'dependency')?.status, 'active')
 })
 
-test('parent completion requires terminal children and replay rejects malformed logs', async () => {
+void test('parent completion requires terminal children and replay rejects malformed logs', async () => {
   const repo = new TaskRepository(new MemoryTaskLogStore(), () => at)
   await repo.dispatch(create('root'))
   await repo.dispatch(create('child', 'root'))
@@ -62,7 +62,7 @@ test('parent completion requires terminal children and replay rejects malformed 
   await assert.rejects(() => repo.dispatch(create('late-child', 'root')), /terminal/)
 })
 
-test('task tree mirrors session relationships and exposes blocked descendants without completing parents', async () => {
+void test('task tree mirrors session relationships and exposes blocked descendants without completing parents', async () => {
   const repo = new TaskRepository(new MemoryTaskLogStore(), () => at)
   await repo.dispatch(create('root'))
   await repo.dispatch(create('child', 'root'))
@@ -80,7 +80,7 @@ test('task tree mirrors session relationships and exposes blocked descendants wi
   await assert.rejects(() => repo.dispatch({ type: 'task.reparent', taskId: 'consumer', parentId: 'root' }), /cycle/)
 })
 
-test('active attempts and cross-task output links cannot corrupt delivery state', async () => {
+void test('active attempts and cross-task output links cannot corrupt delivery state', async () => {
   const repo = new TaskRepository(new MemoryTaskLogStore(), () => at)
   await repo.dispatch(create('one'))
   await repo.dispatch(create('two'))
@@ -97,7 +97,7 @@ test('active attempts and cross-task output links cannot corrupt delivery state'
   await assert.rejects(() => repo.dispatch({ type: 'attempt.start', id: 'late', sessionId: 'session', agentId: 'agent' }), /terminal/)
 })
 
-test('artifacts, integrations and workspace leases remain tied to the task', async () => {
+void test('artifacts, integrations and workspace leases remain tied to the task', async () => {
   const repo = new TaskRepository(new MemoryTaskLogStore(), () => at)
   await repo.dispatch(create('task'))
   await repo.dispatch({ type: 'session.create', id: 'session', taskId: 'task', externalSessionId: null })

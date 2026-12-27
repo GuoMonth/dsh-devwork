@@ -54,7 +54,7 @@ function engine(repository: TaskRepository, sessions: SessionProvider, agents: A
   return new TaskExecutionEngine({ repository, providers: { sessions, agents } })
 }
 
-test('mock execution registers parent and both children, then retries in one Session', async () => {
+void test('mock execution registers parent and both children, then retries in one Session', async () => {
   const repository = new TaskRepository(new MemoryTaskLogStore())
   const sessions = new MockSessionProvider()
   const agents = new MockAgentProvider([{ outcome: 'failed', reason: 'scripted failure' }, { outcome: 'succeeded' }])
@@ -85,7 +85,7 @@ test('mock execution registers parent and both children, then retries in one Ses
   assert.equal(sessions.requests[0]?.idempotencyKey, 'dsh-devwork/session/session:root')
 })
 
-test('blocked dependency and cancellation survive reopening the log', async () => {
+void test('blocked dependency and cancellation survive reopening the log', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'devwork-execution-'))
   const path = join(directory, 'tasks.json')
   try {
@@ -110,17 +110,17 @@ test('blocked dependency and cancellation survive reopening the log', async () =
   } finally { await rm(directory, { recursive: true, force: true }) }
 })
 
-test('a deferred provider observes cancellation and cannot settle after cancel', async () => {
+void test('a deferred provider observes cancellation and cannot settle after cancel', async () => {
   const repository = new TaskRepository(new MemoryTaskLogStore())
   const sessions = new MockSessionProvider()
   let start!: () => void
   let release!: () => void
-  const entered = new Promise<void>(resolve => { start = resolve })
-  const deferred = new Promise<void>(resolve => { release = resolve })
+  const entered = new Promise<void>((resolve) => { start = resolve })
+  const deferred = new Promise<void>((resolve) => { release = resolve })
   let observedSignal: AbortSignal | undefined
   const agents: AgentProvider = {
     id: 'slow-agent',
-    execute: async request => {
+    execute: async (request) => {
       observedSignal = request.signal
       start()
       await deferred
@@ -139,7 +139,7 @@ test('a deferred provider observes cancellation and cannot settle after cancel',
   assert.equal(execution.activeExecutor, null)
 })
 
-test('pause then continue fences a late result from the old invocation', async () => {
+void test('pause then continue fences a late result from the old invocation', async () => {
   const repository = new TaskRepository(new MemoryTaskLogStore())
   const sessions = new MockSessionProvider()
   let calls = 0
@@ -147,10 +147,10 @@ test('pause then continue fences a late result from the old invocation', async (
   let secondStarted!: () => void
   let firstRelease!: () => void
   let secondRelease!: () => void
-  const firstEntered = new Promise<void>(resolve => { firstStarted = resolve })
-  const secondEntered = new Promise<void>(resolve => { secondStarted = resolve })
-  const firstDeferred = new Promise<void>(resolve => { firstRelease = resolve })
-  const secondDeferred = new Promise<void>(resolve => { secondRelease = resolve })
+  const firstEntered = new Promise<void>((resolve) => { firstStarted = resolve })
+  const secondEntered = new Promise<void>((resolve) => { secondStarted = resolve })
+  const firstDeferred = new Promise<void>((resolve) => { firstRelease = resolve })
+  const secondDeferred = new Promise<void>((resolve) => { secondRelease = resolve })
   const agents: AgentProvider = {
     id: 'deferred-agent',
     execute: async () => {
@@ -176,17 +176,17 @@ test('pause then continue fences a late result from the old invocation', async (
   assert.equal(result.view.attempts[0]?.status, 'succeeded')
 })
 
-test('caller abort settles cancellation even when provider ignores the signal', async () => {
+void test('caller abort settles cancellation even when provider ignores the signal', async () => {
   const repository = new TaskRepository(new MemoryTaskLogStore())
   const sessions = new MockSessionProvider()
   let entered!: () => void
   let release!: () => void
-  const started = new Promise<void>(resolve => { entered = resolve })
-  const deferred = new Promise<void>(resolve => { release = resolve })
+  const started = new Promise<void>((resolve) => { entered = resolve })
+  const deferred = new Promise<void>((resolve) => { release = resolve })
   let signal!: AbortSignal
   const agents: AgentProvider = {
     id: 'ignoring-agent',
-    execute: async request => {
+    execute: async (request) => {
       signal = request.signal
       entered()
       await deferred
@@ -205,13 +205,13 @@ test('caller abort settles cancellation even when provider ignores the signal', 
   assert.equal(result.view.tasks.find(task => task.id === 'abort-me')?.status, 'cancelled')
 })
 
-test('concurrent provisioning is serialized and malformed provider handles are rejected', async () => {
+void test('concurrent provisioning is serialized and malformed provider handles are rejected', async () => {
   const repository = new TaskRepository(new MemoryTaskLogStore())
   let calls = 0
   let release!: () => void
-  const gate = new Promise<void>(resolve => { release = resolve })
+  const gate = new Promise<void>((resolve) => { release = resolve })
   const sessions: SessionProvider = {
-    create: async request => {
+    create: async (request) => {
       calls += 1
       await gate
       return { externalSessionId: `bound:${request.sessionId}` }
@@ -239,7 +239,7 @@ test('concurrent provisioning is serialized and malformed provider handles are r
   })()
   const retryRepository = new TaskRepository(failingStore)
   let retryCalls = 0
-  const retrySessions: SessionProvider = { create: async request => { retryCalls += 1; return { externalSessionId: `retry:${request.sessionId}` } } }
+  const retrySessions: SessionProvider = { create: async (request) => { retryCalls += 1; return { externalSessionId: `retry:${request.sessionId}` } } }
   const retryExecution = engine(retryRepository, retrySessions, new MockAgentProvider())
   await retryRepository.dispatch({ type: 'task.create', id: 'persist', parentId: null, title: 'Persist', goal: 'Persist', scope: [], acceptance: ['done'], dependencyIds: [] })
   await retryRepository.dispatch({ type: 'session.create', id: 'session:persist', taskId: 'persist', externalSessionId: null })
@@ -255,7 +255,7 @@ test('concurrent provisioning is serialized and malformed provider handles are r
   await assert.rejects(() => invalidExecution.provisionSessions(), /invalid handle/)
 })
 
-test('external execution requires a bound primary Session', async () => {
+void test('external execution requires a bound primary Session', async () => {
   const repository = new TaskRepository(new MemoryTaskLogStore())
   await repository.dispatch({ type: 'task.create', id: 'unbound', parentId: null, title: 'Unbound', goal: 'Unbound', scope: [], acceptance: ['done'], dependencyIds: [] })
   await repository.dispatch({ type: 'session.create', id: 'session:unbound', taskId: 'unbound', externalSessionId: null })
@@ -263,7 +263,7 @@ test('external execution requires a bound primary Session', async () => {
   await assert.rejects(() => execution.execute('unbound'), /not provisioned/)
 })
 
-test('invalid agent responses fail the Attempt instead of entering the domain', async () => {
+void test('invalid agent responses fail the Attempt instead of entering the domain', async () => {
   const repository = new TaskRepository(new MemoryTaskLogStore())
   const execution = engine(repository, new MockSessionProvider(), { id: 'invalid-agent', execute: async () => ({ outcome: 'unexpected' }) })
   await execution.intake({ id: 'invalid-result', title: 'Invalid result', goal: 'Invalid result', scope: [], acceptance: ['done'] })

@@ -125,8 +125,8 @@ export function bindTaskPanelActions(source: TaskPanelSource | undefined, view: 
     onCreate: source?.actions.create ? () => { void source.actions.create?.(view) } : undefined,
     onOpen: source?.actions.open ? (taskId, sessionId) => { void source.actions.open?.(taskId, sessionId, view) } : undefined,
     onContinue: source?.actions.continue ? (taskId, sessionId) => { void source.actions.continue?.(taskId, sessionId, view) } : undefined,
-    onView: source?.actions.view ? target => { void source.actions.view?.(target, view) } : undefined,
-    onAuthorize: source?.actions.authorize ? integration => { void source.actions.authorize?.(integration.id, view) } : undefined,
+    onView: source?.actions.view ? (target) => { void source.actions.view?.(target, view) } : undefined,
+    onAuthorize: source?.actions.authorize ? (integration) => { void source.actions.authorize?.(integration.id, view) } : undefined,
   }
 }
 
@@ -159,7 +159,10 @@ export interface SessionTaskViewProps extends TaskPanelActions {
  * conversation view. Projection and callbacks are optional until the Host task
  * source is connected; the slot therefore renders an honest empty state.
  */
-export type TaskPanelViewProps = ConvViewProps & { readonly taskPanelSource?: TaskPanelSource | undefined; readonly t?: TaskPanelTranslate | undefined }
+export type TaskPanelViewProps = ConvViewProps & {
+  readonly taskPanelSource?: TaskPanelSource | undefined
+  readonly t?: TaskPanelTranslate | undefined
+}
 
 export interface TaskPanelTreeProps extends TaskPanelActions {
   readonly nodes: readonly TaskTreeNode[]
@@ -237,21 +240,45 @@ function findNode(nodes: readonly TaskTreeNode[], taskId: string | undefined, se
   return null
 }
 
-function ActionButton({ label, onClick, disabled = false }: { readonly label: string; readonly onClick?: (() => void) | undefined; readonly disabled?: boolean | undefined }) {
+interface ActionButtonProps {
+  readonly label: string
+  readonly onClick?: (() => void) | undefined
+  readonly disabled?: boolean | undefined
+}
+function ActionButton({ label, onClick, disabled = false }: ActionButtonProps) {
   return createElement('button', { type: 'button', disabled, onClick, style: { cursor: disabled ? 'default' : 'pointer', marginRight: 4 } }, label)
 }
 
-function ArtifactCard({ artifacts, integrations, labels, onView, onAuthorize }: { readonly artifacts: readonly TaskArtifact[]; readonly integrations: readonly IntegrationRef[]; readonly labels: TaskPanelLabels; readonly onView?: ((target: TaskArtifact | IntegrationRef) => void) | undefined; readonly onAuthorize?: ((integration: IntegrationRef) => void) | undefined }): ReactNode {
+interface ArtifactCardProps {
+  readonly artifacts: readonly TaskArtifact[]
+  readonly integrations: readonly IntegrationRef[]
+  readonly labels: TaskPanelLabels
+  readonly onView?: ((target: TaskArtifact | IntegrationRef) => void) | undefined
+  readonly onAuthorize?: ((integration: IntegrationRef) => void) | undefined
+}
+function ArtifactCard({ artifacts, integrations, labels, onView, onAuthorize }: ArtifactCardProps): ReactNode {
   if (artifacts.length === 0 && integrations.length === 0) return createElement('div', { 'data-testid': 'task-artifacts-empty' }, `${labels.artifacts}: ${labels.noArtifacts} · ${labels.pullRequest}: ${labels.noPullRequest}`)
   const rows: ReactNode[] = []
-  for (const artifact of artifacts) rows.push(createElement('div', { key: artifact.id, 'data-testid': `task-artifact-${artifact.id}` }, `${labels.artifacts}: ${artifact.kind} · ${artifact.status} · ${artifact.uri}`, ActionButton({ label: labels.view, onClick: onView ? () => onView(artifact) : undefined, disabled: !onView })))
-  for (const integration of integrations) rows.push(createElement('div', { key: integration.id, 'data-testid': `task-integration-${integration.id}` }, `${labels.pullRequest}: ${integration.provider} · ${integration.status} · ${integration.url}`, ActionButton({ label: labels.view, onClick: onView ? () => onView(integration) : undefined, disabled: !onView }), ActionButton({ label: labels.authorize, onClick: onAuthorize ? () => onAuthorize(integration) : undefined, disabled: !onAuthorize })))
+  for (const artifact of artifacts) rows.push(createElement('div', { key: artifact.id, 'data-testid': `task-artifact-${artifact.id}` }, `${labels.artifacts}: ${artifact.kind} · ${artifact.status} · ${artifact.uri}`, ActionButton({ label: labels.view, onClick: onView ? () => { onView(artifact) } : undefined, disabled: !onView })))
+  for (const integration of integrations) rows.push(createElement('div', { key: integration.id, 'data-testid': `task-integration-${integration.id}` }, `${labels.pullRequest}: ${integration.provider} · ${integration.status} · ${integration.url}`, ActionButton({ label: labels.view, onClick: onView ? () => { onView(integration) } : undefined, disabled: !onView }), ActionButton({ label: labels.authorize, onClick: onAuthorize ? () => { onAuthorize(integration) } : undefined, disabled: !onAuthorize })))
   return createElement('div', { 'data-testid': 'task-artifact-card', style: { display: 'grid', gap: 2 } }, ...rows)
 }
 
 type TaskNodeProps = Omit<TaskPanelTreeProps, 'nodes'> & { readonly treeNode: TaskTreeNode }
 
-function TaskNode({ treeNode, projection, labels, expandedIds, onOpen, onContinue, onView, onAuthorize, onToggle, onExpand, onCollapse }: TaskNodeProps): ReactNode {
+function TaskNode({
+  treeNode,
+  projection,
+  labels,
+  expandedIds,
+  onOpen,
+  onContinue,
+  onView,
+  onAuthorize,
+  onToggle,
+  onExpand,
+  onCollapse,
+}: TaskNodeProps): ReactNode {
   const node = treeNode
   const expanded = expandedIds?.has(node.task.id)
   const artifacts = projection.artifacts.filter(value => value.taskId === node.task.id)
@@ -288,8 +315,12 @@ function TaskNode({ treeNode, projection, labels, expandedIds, onOpen, onContinu
         : createElement('div', null, labels.noAcceptance),
       createElement(ArtifactCard, { artifacts, integrations, labels, onView, onAuthorize }),
       createElement('div', null,
-        ActionButton({ label: labels.open, onClick: onOpen ? () => onOpen(node.task.id, node.session?.id ?? null) : undefined, disabled: !onOpen }),
-        ActionButton({ label: labels.continue, onClick: onContinue ? () => onContinue(node.task.id, node.session?.id ?? null) : undefined, disabled: !onContinue || node.task.status === 'completed' || node.task.status === 'cancelled' || node.task.status === 'review' }),
+        ActionButton({
+          label: labels.open,
+          onClick: onOpen ? () => { onOpen(node.task.id, node.session?.id ?? null) } : undefined,
+          disabled: !onOpen,
+        }),
+        ActionButton({ label: labels.continue, onClick: onContinue ? () => { onContinue(node.task.id, node.session?.id ?? null) } : undefined, disabled: !onContinue || node.task.status === 'completed' || node.task.status === 'cancelled' || node.task.status === 'review' }),
       ),
       children,
     ),
@@ -308,11 +339,23 @@ export function TaskPanel(props: TaskPanelProps) {
     ? createElement('div', { role: 'status', 'data-testid': 'task-panel-loading' }, labels.loading)
     : data.kind === 'unavailable'
       ? createElement('div', { role: 'status', 'data-testid': 'task-panel-unavailable' }, data.message ?? labels.unavailable)
-    : data.kind === 'error'
-      ? createElement('div', { role: 'alert', 'data-testid': 'task-panel-error' }, `${labels.error}: ${data.message}`)
-      : nodes.length === 0
-        ? createElement('div', { 'data-testid': 'task-panel-empty' }, labels.empty)
-        : createElement(TaskPanelTree, { nodes, projection: data.projection, labels, expandedIds: props.expandedIds, onOpen: props.onOpen, onContinue: props.onContinue, onView: props.onView, onAuthorize: props.onAuthorize, onToggle: props.onToggle, onExpand: props.onExpand, onCollapse: props.onCollapse })
+      : data.kind === 'error'
+        ? createElement('div', { role: 'alert', 'data-testid': 'task-panel-error' }, `${labels.error}: ${data.message}`)
+        : nodes.length === 0
+          ? createElement('div', { 'data-testid': 'task-panel-empty' }, labels.empty)
+          : createElement(TaskPanelTree, {
+            nodes,
+            projection: data.projection,
+            labels,
+            expandedIds: props.expandedIds,
+            onOpen: props.onOpen,
+            onContinue: props.onContinue,
+            onView: props.onView,
+            onAuthorize: props.onAuthorize,
+            onToggle: props.onToggle,
+            onExpand: props.onExpand,
+            onCollapse: props.onCollapse,
+          })
   return createElement('section', { className: props.className, 'data-testid': 'task-panel', 'aria-label': labels.title, style: { display: 'grid', gap: 8, maxWidth: 640, font: 'inherit' } },
     createElement('header', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between' } },
       createElement('strong', null, labels.title),
@@ -331,7 +374,19 @@ export function SessionTaskView(props: SessionTaskViewProps) {
   if (!node) return createElement('section', { 'data-testid': 'session-task-empty' }, labels.noTask)
   return createElement('section', { 'data-testid': 'session-task-view', 'aria-label': node.task.title, style: { display: 'grid', gap: 6 } },
     createElement('div', null, `${node.task.title} · ${statusLabel(node.task.status)}`),
-    createElement(TaskPanelTree, { nodes: [node], projection: data.projection, labels, expandedIds: props.expandedIds, onOpen: props.onOpen, onContinue: props.onContinue, onView: props.onView, onAuthorize: props.onAuthorize, onToggle: props.onToggle, onExpand: props.onExpand, onCollapse: props.onCollapse }),
+    createElement(TaskPanelTree, {
+      nodes: [node],
+      projection: data.projection,
+      labels,
+      expandedIds: props.expandedIds,
+      onOpen: props.onOpen,
+      onContinue: props.onContinue,
+      onView: props.onView,
+      onAuthorize: props.onAuthorize,
+      onToggle: props.onToggle,
+      onExpand: props.onExpand,
+      onCollapse: props.onCollapse,
+    }),
   )
 }
 

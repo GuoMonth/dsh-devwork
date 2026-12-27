@@ -1,8 +1,8 @@
 # Contributing / 参与贡献
 
-Use Node.js 24.x only and the locked pnpm dependencies:
+Use Node.js `^24.22.3 || >=26.13.1` (default `24.22.3` in `.node-version`) and the locked `pnpm@11.28.5` dependencies:
 
-仅使用 Node.js 24.x，按 pnpm 锁文件安装依赖：
+使用 Node.js `^24.22.3 || >=26.13.1`（`.node-version` 默认 `24.22.3`），按 `pnpm@11.28.5` 锁文件安装依赖：
 
 ```sh
 pnpm install --frozen-lockfile
@@ -10,9 +10,9 @@ pnpm run verify
 pnpm pack --dry-run
 ```
 
-`verify` checks types, builds the standalone package, validates exports with publint, and checks bundle artifacts. It does not exercise a DSH desktop session. Product changes need checks for the behavior they introduce.
+`verify` runs formatting and type-aware `oxlint` checks, builds the standalone package, checks types across all isolated tsconfigs, runs unit/component/integration/contract tests, validates exports with `publint`, and checks bundle artifacts. It does not exercise a DSH desktop session. Product changes need checks for the behavior they introduce.
 
-`verify` 执行类型检查、独立构建、publint 入口检查和 bundle 产物检查，不代表桌面会话验证。新增产品行为时补充相应验证。
+`verify` 执行格式化与类型感知 `oxlint` 检查、独立构建、全套隔离 tsconfig 类型检查、单元/组件/集成/契约测试、`publint` 入口检查和 bundle 产物检查，不代表桌面会话验证。新增产品行为时补充相应验证。
 
 Keep English and Chinese README/release instructions aligned. Use public DSH APIs, declare consumed shared APIs in both peerDependencies and devDependencies, and keep Host and Client TypeScript programs separate when a Client entry is added. Own custom resources with Cordis effects.
 
@@ -39,10 +39,6 @@ PRs should use `Closes #development-number` and `Related to #request-number`. Cl
 
 PR 使用 `Closes #开发编号`、`Related to #需求编号`。开发任务以交付和验证证据关闭；需求以约定的用户验收条件关闭，接受需求或完成其中一个任务都不代表需求完成。可直接修复的小 bug 可以保留单个需求 issue，确有独立规划或多个任务时再拆分。新建前先搜索重复议题；当前不增加状态或优先级标签体系。
 
-Source and scripts use strict TypeScript 7.0.2. Node 24 runs the `.mts` scripts directly, but does not type-check them; `pnpm run typecheck` checks both programs. Treat external data as `unknown` and narrow it with runtime checks. Avoid explicit `any`, blanket type assertions, and error suppressions. Prefer straightforward domain types.
+Source, scripts, and tests use strict TypeScript 6.0.3 with `skipLibCheck: false` and `ES2024`, plus type-aware `oxlint` (`pnpm run fmt:check` and `pnpm run lint`). Node runs the `.mts` scripts directly, but does not type-check them; `pnpm run typecheck` checks all isolated TypeScript programs. Treat external data as `unknown` and narrow it with runtime checks. Avoid explicit `any`, blanket type assertions, and error suppressions. Prefer straightforward domain types.
 
-源码和脚本统一使用严格 TypeScript 7.0.2。Node 24 直接执行 `.mts` 脚本，但不会检查类型；`pnpm run typecheck` 同时检查源码和脚本。外部数据先按 `unknown` 处理，再通过运行时检查收窄。避免显式 `any`、宽泛类型断言和错误屏蔽，优先使用直观的业务类型。
-
-TypeScript 7.0 has no compiler API. Our build uses the `tsc` CLI. Before introducing compiler-API consumers (such as typescript-eslint or framework-specific language tooling), verify their TS7 support; do not silently add a second compiler. See the [official TypeScript 7.0 announcement](https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/).
-
-TypeScript 7.0 尚未提供编译器 API；本项目通过 `tsc` CLI 构建。引入 typescript-eslint 或框架语言工具等编译器 API 使用者前，先验证其 TS7 支持，避免悄悄维护第二套编译器。参见 [TypeScript 7.0 官方发布说明](https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/)。
+源码、脚本与测试统一使用严格 TypeScript 6.0.3（开启 `skipLibCheck: false` 与 `ES2024`）及类型感知 `oxlint`（`pnpm run fmt:check` 与 `pnpm run lint`）。Node 直接执行 `.mts` 脚本，但不会检查类型；`pnpm run typecheck` 检查全部隔离 TypeScript 工程。外部数据先按 `unknown` 处理，再通过运行时检查收窄。避免显式 `any`、宽泛类型断言和错误屏蔽，优先使用直观的业务类型。
