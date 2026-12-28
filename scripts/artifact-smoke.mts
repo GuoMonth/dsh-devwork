@@ -25,9 +25,15 @@ for (const language of ['en', 'zh']) {
   assert.equal(meta.title, 'DSH Devwork')
   assert.ok(string(meta.description).length > 0)
 }
-for (const path of [main, string(pkg.types), string(pkg.icon), 'README.md', 'README.zh.md', 'LICENSE']) {
+const clientExport = record(record(pkg.exports)['./client'])
+const clientBundle = string(clientExport.default)
+const clientTypes = string(clientExport.types)
+for (const path of [main, string(pkg.types), clientBundle, clientTypes, string(pkg.icon), 'README.md', 'README.zh.md', 'LICENSE']) {
   assert.ok(existsSync(new URL(path, root)), `Missing package artifact: ${path}`)
 }
+const clientSource = read(clientBundle)
+assert.ok(clientSource.includes('window.__ModuleLoader__.load('), 'Client bundle must register via window.__ModuleLoader__.load')
+assert.ok(!clientSource.includes('node:'), 'Host code must not leak into Client bundle')
 const plugin = record(await import(new URL(main, root).href))
 assert.equal(plugin.name, 'dsh-devwork')
 assert.equal(typeof plugin.apply, 'function')

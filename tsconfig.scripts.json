@@ -1,14 +1,19 @@
 {
   "extends": "./tsconfig.host.json",
   "compilerOptions": {
-    "rootDir": "scripts",
+    "rootDir": ".",
     "outDir": "node_modules/.cache/dsh-devwork/scripts",
     "tsBuildInfoFile": "node_modules/.cache/dsh-devwork/scripts.tsbuildinfo",
     "emitDeclarationOnly": true,
     "allowImportingTsExtensions": true,
     "erasableSyntaxOnly": true,
-    "types": ["node"]
+    "types": [
+      "node"
+    ]
   },
-  "include": ["scripts/**/*.mts"],
+  "include": [
+    "scripts/**/*.mts",
+    "tsdown.config.ts"
+  ],
   "exclude": []
 }

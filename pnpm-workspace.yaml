@@ -7,15 +7,9 @@ verifyDepsBeforeRun: error
 # Wait 24 hours after npm publication before installing newly published packages.
 minimumReleaseAge: 1440
 
-# Exempt freshly published DeepSeek Harness 0.4.0-rc.1 packages (exact-pinned in package.json and pnpm-lock.yaml).
-minimumReleaseAgeExclude:
-  - '@deepseek-ai/*'
-
 # pnpm blocks dependency install/build scripts by default until explicitly reviewed here.
 # Only allow build scripts required by the runtime/build toolchain.
 allowBuilds:
-  # Native bundler binary used by scripts/build-client.mts.
-  esbuild: true
   # Restores executable bits on spawn helpers used by DSH local subprocesses.
   '@deepseek-ai/dsh-subprocess-local': true
   # Native FFI library used by DSH JSONL durability and process helpers.

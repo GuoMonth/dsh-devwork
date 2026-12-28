@@ -12,7 +12,8 @@
       "files": [
         "src/**/*.ts",
         "scripts/**/*.mts",
-        "tests/**/*.mts"
+        "tests/**/*.mts",
+        "tsdown.config.ts"
       ],
       "plugins": [
         "typescript"
@@ -123,7 +124,8 @@
     {
       "files": [
         "src/**/*.ts",
-        "scripts/**/*.mts"
+        "scripts/**/*.mts",
+        "tsdown.config.ts"
       ],
       "plugins": [
         "typescript"
