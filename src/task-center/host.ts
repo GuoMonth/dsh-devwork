@@ -1,14 +1,23 @@
 import { isAbsolute, resolve } from 'node:path'
 import { Context, Service } from '@deepseek-ai/cordis'
-import { TaskDeliveryService } from './delivery.js'
-import { authorizeMerge } from './delivery.js'
-import type { CleanupAdapter, CleanupRequest, CleanupReceipt, MergeAuthorization, MergeAuthorizationInput } from './delivery.js'
+import { Remote, bindTypertRemote } from '@deepseek-ai/dsh-typert-protocol'
+import type { TypertGatewayBinding } from '@deepseek-ai/dsh-typert-protocol'
+import { TaskDeliveryService, authorizeMerge } from './delivery.js'
+import type { CleanupAdapter, CleanupReceipt, CleanupRequest, MergeAuthorization, MergeAuthorizationInput } from './delivery.js'
 import { TaskExecutionEngine } from './execution.js'
 import type { AgentProvider, SessionProvider, TaskDefinitionProvider } from './execution.js'
 import { FileTaskLogStore } from './file-store.js'
 import { parseTaskDefinition } from './intake.js'
 import type { TaskDefinition } from './intake.js'
 import type { TaskPanelData, TaskPanelSource, TaskPanelViewContext } from './panel.js'
+import { DEVWORK_REMOTE_NAMESPACE } from './remote.js'
+import type {
+  DevworkRemoteAck,
+  DevworkRemoteAuthorizeRequest,
+  DevworkRemoteCreateRequest,
+  DevworkRemoteTaskActionRequest,
+  DevworkRemoteViewRequest,
+} from './remote.js'
 import { TaskDomainError } from './types.js'
 import type { IntegrationRef, TaskArtifact, TaskProjection } from './types.js'
 import { TaskRepository } from './store.js'
@@ -59,7 +68,6 @@ export interface TaskPanelHostOptions extends TaskPanelHostOperations {
 }
 
 export type TaskPanelCreateInput = unknown
-export type TaskPanelHostConfig = TaskPanelHostOptions
 
 interface ScopedSource extends TaskPanelSource {
   readonly selectedSessionId: string | undefined
@@ -68,7 +76,7 @@ interface ScopedSource extends TaskPanelSource {
 function errorMessage(error: unknown): string { return error instanceof Error ? error.message : 'Task Host operation failed' }
 
 /**
- * Cordis-owned Host bridge for the public TaskPanel source.
+ * Cordis-owned Host bridge for the public TaskPanel source and Typert Remote namespace (`devwork/*`).
  *
  * The bridge deliberately accepts providers instead of manufacturing a mock or
  * reaching into private DSH services. A configured FileTaskLogStore, execution
@@ -76,6 +84,7 @@ function errorMessage(error: unknown): string { return error instanceof Error ? 
  */
 export class TaskPanelHost extends Service {
   static inject: readonly string[] = []
+  readonly typertRemote: TypertGatewayBinding<this>
   readonly repository: TaskRepository | null
   readonly execution: TaskExecutionEngine | null
   readonly delivery: TaskDeliveryService | null
@@ -94,6 +103,7 @@ export class TaskPanelHost extends Service {
 
   constructor(ctx: Context, options: TaskPanelHostOptions = {}) {
     super(ctx, 'taskPanelHost')
+    this.typertRemote = bindTypertRemote(this, this.name, { namespace: DEVWORK_REMOTE_NAMESPACE })
     this.operations = {
       createInput: options.createInput,
       openSession: options.openSession,
@@ -186,7 +196,10 @@ export class TaskPanelHost extends Service {
     const matchesSession = (session: { readonly id: string; readonly externalSessionId: string | null }) =>
       session.id === selectedSessionId || session.externalSessionId === selectedSessionId
     if (sessions.length > 0 && !sessions.some(matchesSession)) {
-      return { kind: 'ready', projection: { ...this.snapshot.projection, tasks: [], sessions: [], attempts: [], artifacts: [], integrations: [], leases: [] } }
+      return {
+        kind: 'ready',
+        projection: { ...this.snapshot.projection, tasks: [], sessions: [], attempts: [], artifacts: [], integrations: [], leases: [] },
+      }
     }
     return this.snapshot
   }
@@ -209,7 +222,9 @@ export class TaskPanelHost extends Service {
   }
 
   private requireReady(): { readonly execution: TaskExecutionEngine; readonly repository: TaskRepository } {
-    if (this.execution === null || this.repository === null) throw new TaskDomainError('Task source unavailable; configure a Host repository and providers')
+    if (this.execution === null || this.repository === null) {
+      throw new TaskDomainError('Task source unavailable; configure a Host repository and providers')
+    }
     return { execution: this.execution, repository: this.repository }
   }
 
@@ -222,13 +237,17 @@ export class TaskPanelHost extends Service {
 
   private async createInput(sessionId: string | null, view: TaskPanelViewContext, signal?: AbortSignal): Promise<unknown> {
     if (sessionId === null || sessionId.trim().length === 0) throw new TaskDomainError('Create requires a selected Leader Session')
-    if (this.operations.createInput === undefined) throw new TaskDomainError('Task creation input is unavailable; configure a Host planner or createInput adapter')
+    if (this.operations.createInput === undefined) {
+      throw new TaskDomainError('Task creation input is unavailable; configure a Host planner or createInput adapter')
+    }
     return await this.operations.createInput(sessionId, view, this.signal(signal))
   }
 
   private normalizeDefinition(value: TaskDefinition, workingDirectory: string | null): TaskDefinition {
     const normalize = (node: TaskDefinition): TaskDefinition => {
-      if (workingDirectory !== null && node.workingDirectory !== null && resolve(node.workingDirectory) !== workingDirectory) throw new TaskDomainError('Task workingDirectory differs from the fixed Leader Session directory')
+      if (workingDirectory !== null && node.workingDirectory !== null && resolve(node.workingDirectory) !== workingDirectory) {
+        throw new TaskDomainError('Task workingDirectory differs from the fixed Leader Session directory')
+      }
       return {
         ...node,
         workingDirectory: node.workingDirectory === null ? workingDirectory : resolve(node.workingDirectory),
@@ -249,7 +268,11 @@ export class TaskPanelHost extends Service {
     fused.throwIfAborted()
     const definition = this.normalizeDefinition(parseTaskDefinition(planned), directory)
     const result = await execution.intake(definition, fused)
-    if (!this.disposed) { this.snapshotRevision = result.view.revision; this.snapshot = { kind: 'ready', projection: result.view }; this.notify() }
+    if (!this.disposed) {
+      this.snapshotRevision = result.view.revision
+      this.snapshot = { kind: 'ready', projection: result.view }
+      this.notify()
+    }
     return result.view
   }
 
@@ -263,7 +286,9 @@ export class TaskPanelHost extends Service {
     if (task === undefined) throw new TaskDomainError(`Unknown task: ${taskId}`)
     const session = current.sessions.find(value => value.taskId === taskId)
     if (session === undefined || session.externalSessionId === null) throw new TaskDomainError(`Task Session is not provisioned: ${taskId}`)
-    if (sessionId !== null && session.id !== sessionId && session.externalSessionId !== sessionId) throw new TaskDomainError('Open Session does not match the selected task')
+    if (sessionId !== null && session.id !== sessionId && session.externalSessionId !== sessionId) {
+      throw new TaskDomainError('Open Session does not match the selected task')
+    }
     if (this.operations.openSession !== undefined) await this.operations.openSession(session.externalSessionId, taskId, view, fused)
   }
 
@@ -274,9 +299,15 @@ export class TaskPanelHost extends Service {
     fused.throwIfAborted()
     const current = await repository.snapshot()
     const session = current.sessions.find(value => value.taskId === taskId)
-    if (session === undefined || (sessionId !== null && session.id !== sessionId && session.externalSessionId !== sessionId)) throw new TaskDomainError('Continue Session does not match the selected task')
+    if (session === undefined || (sessionId !== null && session.id !== sessionId && session.externalSessionId !== sessionId)) {
+      throw new TaskDomainError('Continue Session does not match the selected task')
+    }
     const result = await execution.continue(taskId, { signal: fused })
-    if (!this.disposed) { this.snapshotRevision = result.view.revision; this.snapshot = { kind: 'ready', projection: result.view }; this.notify() }
+    if (!this.disposed) {
+      this.snapshotRevision = result.view.revision
+      this.snapshot = { kind: 'ready', projection: result.view }
+      this.notify()
+    }
     void view
     return result.view
   }
@@ -343,22 +374,87 @@ export class TaskPanelHost extends Service {
   /** Read the last Host-owned data without exposing the repository to Client code. */
   getSnapshot(): TaskPanelData { return this.snapshot }
 
-  createTask(sessionId: string, input: TaskPanelCreateInput, signal?: AbortSignal): Promise<TaskProjection> {
-    return this.create(sessionId, input, signal)
+  /** Typert Remote: read one point-in-time TaskPanelData snapshot. */
+  @Remote('snapshot')
+  remoteSnapshot(view: TaskPanelViewContext | undefined, signal: AbortSignal): TaskPanelData {
+    this.signal(signal).throwIfAborted()
+    return this.dataFor(view?.sessionId)
   }
-  openTask(taskId: string, sessionId: string | null, view: TaskPanelViewContext = {}, signal?: AbortSignal): Promise<void> {
-    return this.open(taskId, sessionId, view, signal)
+
+  /** Typert Remote: stream TaskPanelData updates until the caller aborts or Host unloads. */
+  @Remote({ name: 'follow', mode: 'stream' })
+  async *remoteFollow(view: TaskPanelViewContext | undefined, signal: AbortSignal): AsyncIterable<TaskPanelData> {
+    const fused = this.signal(signal)
+    const sessionId = view?.sessionId
+    const isStopped = (): boolean => fused.aborted || this.disposed
+    if (isStopped()) return
+    let pendingCount = 0
+    let wake: (() => void) | undefined
+    const hasUpdate = (): boolean => pendingCount > 0
+    const pulse = () => {
+      pendingCount += 1
+      const pending = wake
+      wake = undefined
+      pending?.()
+    }
+    const stop = this.subscribe(pulse)
+    const onAbort = () => {
+      const pending = wake
+      wake = undefined
+      pending?.()
+    }
+    fused.addEventListener('abort', onAbort, { once: true })
+    try {
+      yield this.dataFor(sessionId)
+      while (!isStopped()) {
+        if (!hasUpdate()) {
+          await new Promise<void>((resolveWait) => { wake = resolveWait })
+        }
+        if (isStopped()) break
+        pendingCount = 0
+        yield this.dataFor(sessionId)
+      }
+    } finally {
+      fused.removeEventListener('abort', onAbort)
+      stop()
+    }
   }
-  continueTask(
-    taskId: string,
-    sessionId: string | null,
-    view: TaskPanelViewContext = {},
-    signal?: AbortSignal,
-  ): Promise<TaskProjection> {
-    return this.continue(taskId, sessionId, view, signal)
+
+  /** Typert Remote: create a task tree from a selected Session request. */
+  @Remote('create')
+  async remoteCreate(request: DevworkRemoteCreateRequest, signal: AbortSignal): Promise<TaskPanelData> {
+    const view: TaskPanelViewContext = { sessionId: request.sessionId }
+    const input = request.input === undefined ? await this.createInput(request.sessionId, view, signal) : request.input
+    await this.create(request.sessionId, input, signal)
+    return this.dataFor(request.sessionId)
   }
-  viewTarget(target: TaskArtifact | IntegrationRef, view: TaskPanelViewContext = {}, signal?: AbortSignal): Promise<void> {
-    return this.view(target, view, signal)
+
+  /** Typert Remote: open a task external Session via Host adapter. */
+  @Remote('open')
+  async remoteOpen(request: DevworkRemoteTaskActionRequest, signal: AbortSignal): Promise<DevworkRemoteAck> {
+    await this.open(request.taskId, request.sessionId, request.view ?? {}, signal)
+    return { ok: true }
+  }
+
+  /** Typert Remote: continue a task execution via Host engine. */
+  @Remote('continue')
+  async remoteContinue(request: DevworkRemoteTaskActionRequest, signal: AbortSignal): Promise<TaskPanelData> {
+    await this.continue(request.taskId, request.sessionId, request.view ?? {}, signal)
+    return this.dataFor(request.view?.sessionId)
+  }
+
+  /** Typert Remote: view an Artifact or refreshed Integration via Host adapter. */
+  @Remote('view')
+  async remoteView(request: DevworkRemoteViewRequest, signal: AbortSignal): Promise<DevworkRemoteAck> {
+    await this.view(request.target, request.view ?? {}, signal)
+    return { ok: true }
+  }
+
+  /** Typert Remote: hand off an Integration to trusted Host UI for explicit merge authorization. */
+  @Remote('authorize')
+  async remoteAuthorize(request: DevworkRemoteAuthorizeRequest, signal: AbortSignal): Promise<DevworkRemoteAck> {
+    await this.authorize(request.integrationId, request.view ?? {}, signal)
+    return { ok: true }
   }
 
   dispose(): void {
@@ -370,9 +466,6 @@ export class TaskPanelHost extends Service {
     this.listeners.clear()
   }
 }
-
-export const TaskPanelHostService = TaskPanelHost
-export const HostTaskPanel = TaskPanelHost
 
 declare module '@deepseek-ai/cordis' {
   interface Context {

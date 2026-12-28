@@ -11,6 +11,7 @@
     "src/client/**/*.ts",
     "src/task-center/tree.ts",
     "src/task-center/panel.ts",
+    "src/task-center/remote.ts",
     "src/task-center/types.ts"
   ],
   "exclude": []

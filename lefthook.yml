@@ -1,0 +1,21 @@
+# Git hooks (lefthook). Keep local checkpoints fast; CI owns the full package verification gate.
+# Install: `node scripts/install-lefthook.mts` (runs automatically via `prepare` in local Git checkouts).
+
+pre-commit:
+  jobs:
+    - name: whitespace (staged)
+      run: git diff --cached --check
+
+    - name: format (staged)
+      glob: '*.{ts,tsx,mts,cts,mjs}'
+      run: pnpm exec oxlint --config .oxlintrc.format.json --fix --no-error-on-unmatched-pattern {staged_files}
+      stage_fixed: true
+
+    - name: lint (staged)
+      glob: '*.{ts,tsx,mts,cts,mjs}'
+      run: pnpm exec oxlint --deny-warnings --no-error-on-unmatched-pattern {staged_files}
+
+pre-push:
+  jobs:
+    - name: fast checks
+      run: pnpm run fmt:check && pnpm run lint && pnpm run typecheck && pnpm run test:fast
