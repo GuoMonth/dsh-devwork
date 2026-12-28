@@ -1,5 +1,5 @@
 import { TaskDomainError } from './types.js'
-import type { ArtifactCommit, ArtifactSource, DeliveryChecks, DeliveryReviewStatus, IntegrationProvider, IntegrationStatus, TaskArtifact, TaskProjection, WorkspaceLease } from './types.js'
+import type { ArtifactCommit, ArtifactSource, DeliveryChecks, IntegrationProvider, TaskArtifact, TaskProjection, WorkspaceLease } from './types.js'
 import type { TaskRepository } from './store.js'
 import type { DeliveryProvider, ProviderCreateRequest, ProviderIntegration, ProviderRef } from './providers/types.js'
 
@@ -85,11 +85,31 @@ export interface DeliveryServiceOptions {
 
 function providerResultToChecks(value: ProviderIntegration): DeliveryChecks { return value.checks }
 function providerResultToReview(value: ProviderIntegration) { return value.review }
-function providerRef(value: { readonly provider: IntegrationProvider; readonly providerRef: string; readonly repository: string; readonly ref: string; readonly targetRef: string; readonly headSha: string }): ProviderRef { return { provider: value.provider, providerRef: value.providerRef, repository: value.repository, sourceRef: value.ref, targetRef: value.targetRef, headSha: value.headSha } }
+interface IntegrationProviderTarget {
+  readonly provider: IntegrationProvider
+  readonly providerRef: string
+  readonly repository: string
+  readonly ref: string
+  readonly targetRef: string
+  readonly headSha: string
+}
+function providerRef(value: IntegrationProviderTarget): ProviderRef {
+  return {
+    provider: value.provider,
+    providerRef: value.providerRef,
+    repository: value.repository,
+    sourceRef: value.ref,
+    targetRef: value.targetRef,
+    headSha: value.headSha,
+  }
+}
 function integrationKey(value: { readonly taskId: string; readonly provider: IntegrationProvider; readonly repository: string; readonly ref: string; readonly targetRef: string }): string { return [value.taskId, value.provider, value.repository, value.ref, value.targetRef].join('\u0000') }
 function nowIso(now: () => Date): string { return now().toISOString() }
 function errMessage(error: unknown): string { return error instanceof Error ? error.message : 'Provider synchronization failed' }
-function isProviderArray(value: readonly DeliveryProvider[] | ReadonlyMap<IntegrationProvider, DeliveryProvider>): value is readonly DeliveryProvider[] { return Array.isArray(value) }
+type DeliveryProviderSet = readonly DeliveryProvider[] | ReadonlyMap<IntegrationProvider, DeliveryProvider>
+function isProviderArray(value: DeliveryProviderSet): value is readonly DeliveryProvider[] {
+  return Array.isArray(value)
+}
 
 /** Durable Artifact/PR/MR delivery orchestration around the shared TaskRepository projection. */
 export class TaskDeliveryService {
@@ -97,7 +117,7 @@ export class TaskDeliveryService {
   private readonly now: () => Date
   private readonly cleanupAdapter: CleanupAdapter | null
   private readonly cleanupInFlight = new Map<string, Promise<CleanupReceipt>>()
-  constructor(readonly repository: TaskRepository, providers: readonly DeliveryProvider[] | ReadonlyMap<IntegrationProvider, DeliveryProvider>, options: DeliveryServiceOptions = {}) {
+  constructor(readonly repository: TaskRepository, providers: DeliveryProviderSet, options: DeliveryServiceOptions = {}) {
     const map = new Map<IntegrationProvider, DeliveryProvider>()
     if (isProviderArray(providers)) {
       for (const provider of providers) map.set(provider.provider, provider)
@@ -136,10 +156,31 @@ export class TaskDeliveryService {
       if (artifact === undefined || artifact.taskId !== input.taskId) throw new TaskDomainError('Integration artifact belongs to another task or is unknown')
     }
     const providerKind = this.providerForInput(input)
-    const existing = view.integrations.find(value => integrationKey({ taskId: value.taskId, provider: value.provider, repository: value.repository, ref: value.ref, targetRef: value.targetRef }) === integrationKey({ taskId: input.taskId, provider: providerKind, repository: input.repository, ref: input.sourceRef, targetRef: input.targetRef }))
+    const expectedKey = integrationKey({
+      taskId: input.taskId,
+      provider: providerKind,
+      repository: input.repository,
+      ref: input.sourceRef,
+      targetRef: input.targetRef,
+    })
+    const existing = view.integrations.find(value => integrationKey({
+      taskId: value.taskId,
+      provider: value.provider,
+      repository: value.repository,
+      ref: value.ref,
+      targetRef: value.targetRef,
+    }) === expectedKey)
     if (existing !== undefined) return this.refresh(existing.id, signal)
     const provider = this.provider(providerKind)
-    const request: ProviderCreateRequest = { repository: input.repository, sourceRef: input.sourceRef, targetRef: input.targetRef, headSha: input.headSha, title: input.title, body: input.body, draft: input.draft }
+    const request: ProviderCreateRequest = {
+      repository: input.repository,
+      sourceRef: input.sourceRef,
+      targetRef: input.targetRef,
+      headSha: input.headSha,
+      title: input.title,
+      body: input.body,
+      draft: input.draft,
+    }
     const result = await provider.create(request, signal)
     await this.repository.dispatch({ type: 'integration.create', id: input.id, taskId: input.taskId, artifactId: input.artifactId ?? null, provider: result.provider, url: result.url, providerRef: result.providerRef, repository: result.repository, ref: result.sourceRef, targetRef: result.targetRef, headSha: result.headSha })
     await this.repository.dispatch({ type: 'integration.sync', integrationId: input.id, status: result.status, headSha: result.headSha, checks: providerResultToChecks(result), review: providerResultToReview(result), syncStatus: 'fresh', syncError: null, lastSyncedAt: nowIso(this.now), mergedAt: result.mergedAt, closedAt: result.closedAt })

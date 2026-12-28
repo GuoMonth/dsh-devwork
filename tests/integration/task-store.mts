@@ -8,7 +8,7 @@ import type { TaskLog, TaskLogStore } from '../../lib/task-center/index.js'
 
 const create = (id: string) => ({ type: 'task.create', id, parentId: null, title: id, goal: id, scope: [], acceptance: ['accepted'], dependencyIds: [] })
 
-test('local task log survives restart and rejects stale writes and lock contention', async () => {
+void test('local task log survives restart and rejects stale writes and lock contention', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'devwork-task-log-'))
   const path = join(directory, 'tasks.json')
   try {
@@ -29,7 +29,7 @@ test('local task log survives restart and rejects stale writes and lock contenti
   } finally { await rm(directory, { recursive: true, force: true }) }
 })
 
-test('corrupt or unknown persisted data is reported and never overwritten', async () => {
+void test('corrupt or unknown persisted data is reported and never overwritten', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'devwork-corrupt-log-'))
   const path = join(directory, 'tasks.json')
   try {
@@ -43,7 +43,7 @@ test('corrupt or unknown persisted data is reported and never overwritten', asyn
   } finally { await rm(directory, { recursive: true, force: true }) }
 })
 
-test('mock store failures and concurrent repositories preserve committed history', async () => {
+void test('mock store failures and concurrent repositories preserve committed history', async () => {
   const memory = new MemoryTaskLogStore()
   let fail = true
   const store: TaskLogStore = {

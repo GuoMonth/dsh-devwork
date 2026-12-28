@@ -1,6 +1,6 @@
 import { artifactTransitions, attemptTransitions, integrationTransitions, requireTransition, sessionTransitions, taskTransitions } from './transitions.js'
 import { TaskDomainError } from './types.js'
-import type { AgentAttempt, ArtifactCommit, ArtifactSource, AttemptStatus, DeliveryChecks, IntegrationRef, Task, TaskArtifact, TaskEvent, TaskLog, TaskProjection, TaskSession, TaskStatus, WorkspaceLease } from './types.js'
+import type { AgentAttempt, ArtifactCommit, AttemptStatus, DeliveryChecks, IntegrationRef, Task, TaskArtifact, TaskEvent, TaskLog, TaskProjection, TaskSession, TaskStatus, WorkspaceLease } from './types.js'
 
 function duplicate(kind: string, id: string): never { throw new TaskDomainError(`Duplicate ${kind}: ${id}`) }
 function missing(kind: string, id: string): never { throw new TaskDomainError(`Unknown ${kind}: ${id}`) }
@@ -58,10 +58,11 @@ function assertTaskOrder(tasks: Map<string, Task>): void {
 }
 
 const emptyChecks = (): DeliveryChecks => ({ status: 'pending', summary: null, updatedAt: null })
-const emptySource = (): ArtifactSource => ({ sessionId: null, attemptId: null })
 const emptyCommit = (): ArtifactCommit => ({ sha: null, branch: null })
 
-function initial(): TaskProjection { return { revision: 0, tasks: [], sessions: [], attempts: [], artifacts: [], integrations: [], leases: [] } }
+function initial(): TaskProjection {
+  return { revision: 0, tasks: [], sessions: [], attempts: [], artifacts: [], integrations: [], leases: [] }
+}
 
 export function applyEvent(previous: TaskProjection, event: TaskEvent): TaskProjection {
   if (event.sequence !== previous.revision + 1) throw new TaskDomainError(`Expected event sequence ${previous.revision + 1}, got ${event.sequence}`)
@@ -102,7 +103,10 @@ export function applyEvent(previous: TaskProjection, event: TaskEvent): TaskProj
       const pending = [...command.tasks]
       const created = new Set(previous.tasks.map(value => value.id))
       while (pending.length > 0) {
-        const index = pending.findIndex(value => (value.parentId === null || created.has(value.parentId)) && value.dependencyIds.every(id => created.has(id)))
+        const index = pending.findIndex(
+          value => (value.parentId === null || created.has(value.parentId))
+            && value.dependencyIds.every(id => created.has(id)),
+        )
         if (index < 0) throw new TaskDomainError('Task intake dependencies or parents cannot be resolved')
         const registration = pending.splice(index, 1)[0]
         if (registration === undefined) throw new TaskDomainError('Task intake is empty')
@@ -251,7 +255,13 @@ export function applyEvent(previous: TaskProjection, event: TaskEvent): TaskProj
     }
     case 'artifact.sync': {
       const current = artifact(artifacts, command.artifactId)
-      replace(artifacts, { ...current, source: command.source ?? current.source, commit: command.commit ?? current.commit, checks: command.checks ?? current.checks, uri: command.uri ?? current.uri })
+      replace(artifacts, {
+        ...current,
+        source: command.source ?? current.source,
+        commit: command.commit ?? current.commit,
+        checks: command.checks ?? current.checks,
+        uri: command.uri ?? current.uri,
+      })
       break
     }
     case 'artifact.transition': {
@@ -270,7 +280,18 @@ export function applyEvent(previous: TaskProjection, event: TaskEvent): TaskProj
     case 'integration.sync': {
       const current = integration(integrations, command.integrationId)
       const nextStatus = command.status ?? current.status
-      replace(integrations, { ...current, status: nextStatus, headSha: command.headSha ?? current.headSha, checks: command.checks ?? current.checks, review: command.review ?? current.review, syncStatus: command.syncStatus, syncError: command.syncError ?? null, lastSyncedAt: command.lastSyncedAt ?? null, mergedAt: command.mergedAt === undefined ? current.mergedAt : command.mergedAt, closedAt: command.closedAt === undefined ? current.closedAt : command.closedAt })
+      replace(integrations, {
+        ...current,
+        status: nextStatus,
+        headSha: command.headSha ?? current.headSha,
+        checks: command.checks ?? current.checks,
+        review: command.review ?? current.review,
+        syncStatus: command.syncStatus,
+        syncError: command.syncError ?? null,
+        lastSyncedAt: command.lastSyncedAt ?? null,
+        mergedAt: command.mergedAt === undefined ? current.mergedAt : command.mergedAt,
+        closedAt: command.closedAt === undefined ? current.closedAt : command.closedAt,
+      })
       break
     }
     case 'integration.transition': {
@@ -298,7 +319,15 @@ export function applyEvent(previous: TaskProjection, event: TaskEvent): TaskProj
       break
     }
   }
-  return { revision: event.sequence, tasks: [...tasks.values()], sessions: [...sessions.values()], attempts: [...attempts.values()], artifacts: [...artifacts.values()], integrations: [...integrations.values()], leases: [...leases.values()] }
+  return {
+    revision: event.sequence,
+    tasks: [...tasks.values()],
+    sessions: [...sessions.values()],
+    attempts: [...attempts.values()],
+    artifacts: [...artifacts.values()],
+    integrations: [...integrations.values()],
+    leases: [...leases.values()],
+  }
 }
 
 export function replay(log: TaskLog): TaskProjection { return log.events.reduce(applyEvent, initial()) }

@@ -17,7 +17,14 @@ function baseUrl(value: string | undefined): URL {
 function path(api: URL, suffix: string): URL { return new URL(suffix.replace(/^\//, ''), api) }
 function parseOwner(repository: string): string { return pathRepository(repository) }
 function checkSummary(status: DeliveryChecks['status'], summary: string | null, now = new Date().toISOString()): DeliveryChecks { return { status, summary, updatedAt: now } }
-function review(status: DeliveryReviewStatus, summary: string | null, now = new Date().toISOString()): { readonly status: DeliveryReviewStatus; readonly summary: string | null; readonly updatedAt: string | null } { return { status, summary, updatedAt: now } }
+interface ReviewResult {
+  readonly status: DeliveryReviewStatus
+  readonly summary: string | null
+  readonly updatedAt: string | null
+}
+function review(status: DeliveryReviewStatus, summary: string | null, now = new Date().toISOString()): ReviewResult {
+  return { status, summary, updatedAt: now }
+}
 
 function checkRuns(value: unknown): readonly Record<string, unknown>[] {
   const root = object(value, 'GitHub checks response must be an object')
@@ -33,7 +40,7 @@ function checks(value: unknown): DeliveryChecks {
   if (statuses.some(item => item !== 'completed')) return checkSummary('pending', 'Checks are still running')
   return checkSummary('passing', 'All reported checks passed')
 }
-function reviews(value: unknown): { readonly status: DeliveryReviewStatus; readonly summary: string | null; readonly updatedAt: string | null } {
+function reviews(value: unknown): ReviewResult {
   if (!Array.isArray(value)) throw new ProviderHttpError('GitHub reviews response must be an array')
   let approved = false
   let changes = false

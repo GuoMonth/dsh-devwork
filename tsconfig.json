@@ -1,22 +1,10 @@
 {
-  "compilerOptions": {
-    "target": "ES2024",
-    "lib": ["ES2024", "ESNext.Disposable"],
-    "types": ["node"],
-    "module": "NodeNext",
-    "moduleResolution": "NodeNext",
-    "strict": true,
-    "noUncheckedIndexedAccess": true,
-    "exactOptionalPropertyTypes": true,
-    "noImplicitOverride": true,
-    "noFallthroughCasesInSwitch": true,
-    "noEmitOnError": true,
-    "declaration": true,
-    "rootDir": "src",
-    "outDir": "lib",
-    "verbatimModuleSyntax": true,
-    "skipLibCheck": false,
-    "forceConsistentCasingInFileNames": true
-  },
-  "include": ["src/*.ts"]
+  "files": [],
+  "references": [
+    { "path": "./tsconfig.host.json" },
+    { "path": "./tsconfig.client.json" },
+    { "path": "./tsconfig.scripts.json" },
+    { "path": "./tsconfig.tests.json" },
+    { "path": "./tsconfig.tests-client.json" }
+  ]
 }

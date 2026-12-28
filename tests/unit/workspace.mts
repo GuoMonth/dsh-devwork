@@ -20,7 +20,7 @@ async function repository() {
   return { cwd, git }
 }
 
-test('workspace manifest compares actual tracked and non-ignored content and retains deleted baseline paths', async () => {
+void test('workspace manifest compares actual tracked and non-ignored content and retains deleted baseline paths', async () => {
   const fixture = await repository()
   try {
     const baseline = await workspaceManifest(fixture.cwd, signal)
@@ -40,7 +40,7 @@ test('workspace manifest compares actual tracked and non-ignored content and ret
   }
 })
 
-test('workspace manifest rejects oversized files and filenames that are not lossless UTF-8', async () => {
+void test('workspace manifest rejects oversized files and filenames that are not lossless UTF-8', async () => {
   const fixture = await repository()
   const invalidPath = Buffer.concat([Buffer.from(fixture.cwd + '/invalid-'), Buffer.from([255])])
   try {
@@ -55,7 +55,7 @@ test('workspace manifest rejects oversized files and filenames that are not loss
   }
 })
 
-test('workspace manifest records symlink metadata and refuses symlinked ancestors', async () => {
+void test('workspace manifest records symlink metadata and refuses symlinked ancestors', async () => {
   const fixture = await repository()
   const outside = await mkdtemp(join(tmpdir(), 'devwork-workspace-outside-'))
   try {
@@ -75,7 +75,7 @@ test('workspace manifest records symlink metadata and refuses symlinked ancestor
   }
 })
 
-test('workspace manifest disables inherited Git config counts after environment scrubbing', async () => {
+void test('workspace manifest disables inherited Git config counts after environment scrubbing', async () => {
   const fixture = await repository()
   const previous = { count: process.env.GIT_CONFIG_COUNT, key: process.env.GIT_CONFIG_KEY_0, value: process.env.GIT_CONFIG_VALUE_0 }
   try {

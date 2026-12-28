@@ -18,16 +18,16 @@ try {
   const packed = record(Array.isArray(parsed) ? parsed[0] : parsed)
   const filename = string(packed.filename)
   const archive = isAbsolute(filename) ? filename : join(temporary, filename)
-  const paths = array(packed.files).map((entry) => string(record(entry).path))
+  const paths = array(packed.files).map(entry => string(record(entry).path))
   for (const path of ['lib/index.js', 'lib/index.d.ts', 'lib/client.js', 'lib/client/index.d.ts', 'cordis.patch.yml', 'icon.svg', 'locale/en.json', 'locale/zh.json', 'README.md', 'README.zh.md', 'LICENSE']) {
     assert.ok(paths.includes(path), `Tarball is missing ${path}`)
   }
-  assert.ok(!paths.some((path) => /^(src|scripts|tests|node_modules|\.github)\//.test(path)), 'Unexpected source/development content in published package')
+  assert.ok(!paths.some(path => /^(src|scripts|tests|node_modules|\.github)\//.test(path)), 'Unexpected source/development content in published package')
   execFileSync('tar', ['-xzf', archive, '-C', temporary])
   const pkg = record(parseJson(readFileSync(join(temporary, 'package/package.json'), 'utf8')))
   // Install the tarball as a real consumer dependency; shared APIs resolve as peers.
   // Peer resolution needs registry metadata even when pnpm's store cached tarballs.
-  writeFileSync(join(temporary, 'package.json'), JSON.stringify({ private: true, dependencies: { [string(pkg.name)]: `file:${filename}` }}))
+  writeFileSync(join(temporary, 'package.json'), JSON.stringify({ private: true, dependencies: { [string(pkg.name)]: `file:${filename}` } }))
   execFileSync('pnpm', ['install', '--ignore-scripts', '--no-frozen-lockfile'], { cwd: temporary, stdio: ['ignore', 'pipe', 'inherit'] })
   const entry = record(await import(pathToFileURL(join(temporary, 'node_modules', string(pkg.name), string(pkg.main))).href))
   assert.equal(entry.name, 'dsh-devwork')

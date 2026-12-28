@@ -1,5 +1,8 @@
+// oxlint-disable-next-line typescript/triple-slash-reference -- preserve="true" keeps upstream module augmentations in emitted .d.ts
 /// <reference types="@deepseek-ai/dsh-client-ui-conversation/client" preserve="true" />
+// oxlint-disable-next-line typescript/triple-slash-reference -- preserve="true" keeps upstream module augmentations in emitted .d.ts
 /// <reference types="@deepseek-ai/dsh-api-session-controller/remote" preserve="true" />
+// oxlint-disable-next-line typescript/triple-slash-reference -- preserve="true" keeps upstream module augmentations in emitted .d.ts
 /// <reference types="@deepseek-ai/dsh-api-workspace-controller/remote" preserve="true" />
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
@@ -10,7 +13,7 @@ import type {} from '@deepseek-ai/dsh-api-session-controller/remote'
 import type {} from '@deepseek-ai/dsh-api-workspace-controller/remote'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { createElement } from 'react'
-import { TaskPanel, TaskPanelView } from './task-panel.js'
+import { TaskPanelView } from './task-panel.js'
 import type { TaskPanelSource } from './task-panel.js'
 import type { TaskPanelSource as HostTaskPanelSource } from '../task-center/panel.js'
 export { bindTaskPanelActions, defaultTaskPanelLabels, projectSessionTree, projectTaskTree, SessionTaskView, TaskPanel, TaskPanelTree, TaskPanelView, unavailableTaskPanelData } from './task-panel.js'

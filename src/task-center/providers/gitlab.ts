@@ -15,9 +15,28 @@ function baseUrl(value: string | undefined): URL {
 }
 function path(api: URL, suffix: string): URL { return new URL(suffix.replace(/^\//, ''), api) }
 function checks(status: DeliveryChecks['status'], summary: string): DeliveryChecks { return { status, summary, updatedAt: new Date().toISOString() } }
-function review(status: DeliveryReviewStatus, summary: string): { readonly status: DeliveryReviewStatus; readonly summary: string; readonly updatedAt: string } { return { status, summary, updatedAt: new Date().toISOString() } }
+interface GitLabReview {
+  readonly status: DeliveryReviewStatus
+  readonly summary: string
+  readonly updatedAt: string
+}
+interface GitLabMr {
+  readonly providerRef: string
+  readonly url: string
+  readonly sourceRef: string
+  readonly targetRef: string
+  readonly headSha: string
+  readonly state: string
+  readonly draft: boolean
+  readonly mergedAt: string | null
+  readonly closedAt: string | null
+  readonly detailed: string | null
+}
+function review(status: DeliveryReviewStatus, summary: string): GitLabReview {
+  return { status, summary, updatedAt: new Date().toISOString() }
+}
 function mergeStatus(value: unknown, field: string): string { return text(value, field).toLowerCase() }
-function parseMr(value: unknown, fallback: ProviderCreateRequest | ProviderRef): { readonly providerRef: string; readonly url: string; readonly sourceRef: string; readonly targetRef: string; readonly headSha: string; readonly state: string; readonly draft: boolean; readonly mergedAt: string | null; readonly closedAt: string | null; readonly detailed: string | null } {
+function parseMr(value: unknown): GitLabMr {
   const item = object(value, 'GitLab merge request response must be an object')
   return { providerRef: String(number(item.iid, 'merge request IID')), url: text(item.web_url, 'merge request URL'), sourceRef: text(item.source_branch, 'source branch'), targetRef: text(item.target_branch, 'target branch'), headSha: text(item.sha, 'head SHA'), state: mergeStatus(item.state, 'merge request state'), draft: item.draft === undefined ? Boolean(item.work_in_progress) : bool(item.draft, 'draft'), mergedAt: iso(item.merged_at, 'merged_at'), closedAt: iso(item.closed_at, 'closed_at'), detailed: item.detailed_merge_status === undefined || item.detailed_merge_status === null ? null : text(item.detailed_merge_status, 'detailed merge status') }
 }
@@ -59,7 +78,7 @@ export class GitLabProvider implements DeliveryProvider {
   async create(request: ProviderCreateRequest, signal?: AbortSignal): Promise<ProviderIntegration> {
     const project = encodedProject(request.repository)
     const value = await this.call(path(this.api, `/projects/${project}/merge_requests`), { method: 'POST', body: JSON.stringify({ source_branch: request.sourceRef, target_branch: request.targetRef, title: request.title, description: request.body ?? '', draft: request.draft ?? false }) }, signal)
-    const mr = parseMr(value, request)
+    const mr = parseMr(value)
     const check = checks('pending', 'Pipelines not reported yet')
     const reviewState = review('pending', 'No approval recorded')
     return { provider: 'gitlab', providerRef: mr.providerRef, repository: request.repository, url: mr.url, sourceRef: mr.sourceRef, targetRef: mr.targetRef, headSha: mr.headSha, status: statusOf(mr, check, reviewState), checks: check, review: reviewState, mergedAt: mr.mergedAt, closedAt: mr.closedAt }
@@ -67,7 +86,7 @@ export class GitLabProvider implements DeliveryProvider {
   async refresh(reference: ProviderRef, signal?: AbortSignal): Promise<ProviderIntegration> {
     const project = encodedProject(reference.repository)
     const mrValue = await this.call(path(this.api, `/projects/${project}/merge_requests/${encodeURIComponent(reference.providerRef)}`), {}, signal)
-    const mr = parseMr(mrValue, reference)
+    const mr = parseMr(mrValue)
     const [pipelineValue, approvalValue] = await Promise.all([
       this.call(path(this.api, `/projects/${project}/merge_requests/${encodeURIComponent(mr.providerRef)}/pipelines`), {}, signal),
       this.call(path(this.api, `/projects/${project}/merge_requests/${encodeURIComponent(mr.providerRef)}/approvals`), {}, signal),
@@ -79,7 +98,7 @@ export class GitLabProvider implements DeliveryProvider {
   async merge(reference: ProviderRef, signal?: AbortSignal): Promise<ProviderIntegration> {
     const project = encodedProject(reference.repository)
     const value = await this.call(path(this.api, `/projects/${project}/merge_requests/${encodeURIComponent(reference.providerRef)}/merge`), { method: 'PUT', body: JSON.stringify({ sha: reference.headSha }) }, signal)
-    const mr = parseMr(value, reference)
+    const mr = parseMr(value)
     if (mr.state !== 'merged' && mr.mergedAt === null) throw new ProviderHttpError('GitLab did not merge the merge request')
     const check = checks('passing', 'Merged by GitLab')
     const reviewState = review('approved', 'Merged by GitLab')

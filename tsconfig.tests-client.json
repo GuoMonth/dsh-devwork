@@ -2,8 +2,9 @@
   "extends": "./tsconfig.client.json",
   "compilerOptions": {
     "rootDir": ".",
-    "noEmit": true,
-    "declaration": false,
+    "outDir": "node_modules/.cache/dsh-devwork/tests-client",
+    "tsBuildInfoFile": "node_modules/.cache/dsh-devwork/tests-client.tsbuildinfo",
+    "emitDeclarationOnly": true,
     "allowImportingTsExtensions": true,
     "erasableSyntaxOnly": true,
     "types": [
@@ -15,6 +16,8 @@
   "include": [
     "tests/client.mts",
     "tests/unit/start-action.mts",
-    "src/client/css-modules.d.ts"
-  ]
+    "src/client/css-modules.d.ts",
+    "scripts/data.mts"
+  ],
+  "exclude": []
 }

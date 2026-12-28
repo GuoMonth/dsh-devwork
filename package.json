@@ -21,9 +21,10 @@
     "desktop"
   ],
   "engines": {
-    "node": "^24.22.3 || >=26.13.1"
+    "node": "^24.22.3 || >=26.13.1",
+    "dsh": "0.4.0-rc.1"
   },
-  "packageManager": "pnpm@12.11.2",
+  "packageManager": "pnpm@11.28.5",
   "main": "./lib/index.js",
   "types": "./lib/index.d.ts",
   "exports": {
@@ -72,11 +73,15 @@
   },
   "scripts": {
     "clean": "node scripts/clean.mts",
-    "build": "pnpm run clean && tsc -p tsconfig.json && tsc -p tsconfig.client.json && node scripts/build-client.mts",
-    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.client.json --noEmit && tsc -p tsconfig.scripts.json && tsc -p tsconfig.tests.json && tsc -p tsconfig.tests-client.json",
+    "build": "pnpm run clean && tsc -p tsconfig.host.json && tsc -p tsconfig.client.json && node scripts/build-client.mts",
+    "fmt": "oxlint --config .oxlintrc.format.json --fix src scripts tests",
+    "fmt:check": "oxlint --config .oxlintrc.format.json --deny-warnings src scripts tests",
+    "lint": "oxlint --deny-warnings src scripts tests",
+    "typecheck": "tsc -p tsconfig.host.json --noEmit && tsc -p tsconfig.client.json --noEmit && tsc -p tsconfig.scripts.json --noEmit && tsc -p tsconfig.tests.json --noEmit && tsc -p tsconfig.tests-client.json --noEmit",
+    "publint": "node scripts/publint.mts",
     "smoke": "node scripts/artifact-smoke.mts",
     "pack:check": "node scripts/pack-smoke.mts",
-    "verify": "pnpm run build && pnpm run typecheck && pnpm run test:fast && pnpm run test:integration:contract && publint && pnpm run smoke",
+    "verify": "pnpm run fmt:check && pnpm run build && pnpm run lint && pnpm run typecheck && pnpm run test:fast && pnpm run test:integration:contract && pnpm run publint && pnpm run smoke",
     "prepare": "pnpm run build",
     "prepack": "pnpm run build",
     "prepublishOnly": "pnpm run verify",
@@ -151,16 +156,19 @@
     "@deepseek-ai/dsh-workspace": "0.4.0-rc.1",
     "@deepseek-ai/dsh-workspace-changes": "0.4.0-rc.1",
     "@shikijs/langs": "4.4.3",
+    "@stylistic/eslint-plugin": "5.10.0",
     "@types/mdast": "4.0.4",
     "@types/node": "24.19.0",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "esbuild": "0.25.12",
     "lexical": "0.49.0",
+    "oxlint": "1.81.0",
+    "oxlint-tsgolint": "7.0.2001",
     "publint": "0.3.24",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "typescript": "7.0.2",
+    "typescript": "6.0.3",
     "yaml": "2.9.1"
   },
   "peerDependenciesMeta": {

@@ -35,7 +35,7 @@ async function ready(host: TaskPanelHost): Promise<void> {
   throw new Error('Host snapshot did not load')
 }
 
-test('Host bridge owns one projection for scoped panel actions and explicit provider handoff', async () => {
+void test('Host bridge owns one projection for scoped panel actions and explicit provider handoff', async () => {
   const sessions = new MockSessions()
   const repository = new TaskRepository(new MemoryTaskLogStore())
   const agent = { id: 'mock-agent', execute: async (_request: AgentExecutionRequest) => ({ outcome: 'succeeded' }) }
@@ -48,9 +48,9 @@ test('Host bridge owns one projection for scoped panel actions and explicit prov
     repository,
     providers: { sessions, agents: agent, delivery: [provider] },
     workingDirectory: '/tmp/leader',
-    openSession: async external => { opened.push(external) },
-    view: async target => { viewed.push(target.id) },
-    authorizeMerge: async integration => { authorized.push(integration.id) },
+    openSession: async (external) => { opened.push(external) },
+    view: async (target) => { viewed.push(target.id) },
+    authorizeMerge: async (integration) => { authorized.push(integration.id) },
   })
   try {
     await ready(host)
@@ -86,14 +86,14 @@ test('Host bridge owns one projection for scoped panel actions and explicit prov
     assert.equal(host.getSnapshot().kind, 'ready')
     unsubscribe()
     host.dispose()
-    assert.deepEqual(source.getSnapshot({ sessionId: 'external:session:root'}), { kind: 'unavailable', message: 'Task source unloaded.' })
+    assert.deepEqual(source.getSnapshot({ sessionId: 'external:session:root' }), { kind: 'unavailable', message: 'Task source unloaded.' })
   } finally {
     host.dispose()
     await ctx.fiber.dispose()
   }
 })
 
-test('Host bridge is unavailable without explicit providers and preserves unknown provider work', async () => {
+void test('Host bridge is unavailable without explicit providers and preserves unknown provider work', async () => {
   const ctx = new Context()
   const host = new TaskPanelHost(ctx, { repository: new TaskRepository(new MemoryTaskLogStore()) })
   try {

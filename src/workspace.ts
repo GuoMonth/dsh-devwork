@@ -89,7 +89,11 @@ async function capture(cwd: string, signal: AbortSignal, retainedPaths: readonly
   return { fingerprint: hash.digest('hex'), entries }
 }
 /** Two matching bounded reads, with no retry. Detects observed instability; does not lock external writers. */
-export async function workspaceManifest(cwd: string, signal: AbortSignal, retainedPaths: readonly string[] = []): Promise<WorkspaceManifest> {
+export async function workspaceManifest(
+  cwd: string,
+  signal: AbortSignal,
+  retainedPaths: readonly string[] = [],
+): Promise<WorkspaceManifest> {
   const before = await capture(cwd, signal, retainedPaths)
   const after = await capture(cwd, signal, retainedPaths)
   if (before.fingerprint !== after.fingerprint) throw new Error('Workspace changed during content capture; retry after writers stop')
@@ -104,5 +108,7 @@ export function sameEntry(before: WorkspaceEntry | undefined, after: WorkspaceEn
   return after.kind === 'file' && before.mode === after.mode && before.bytes.equals(after.bytes)
 }
 export function changedPaths(before: WorkspaceManifest, after: WorkspaceManifest): string[] {
-  return [...new Set([...before.entries.keys(), ...after.entries.keys()])].filter(path => !sameEntry(before.entries.get(path), after.entries.get(path))).sort()
+  return [...new Set([...before.entries.keys(), ...after.entries.keys()])]
+    .filter(path => !sameEntry(before.entries.get(path), after.entries.get(path)))
+    .sort()
 }

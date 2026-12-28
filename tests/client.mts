@@ -12,7 +12,7 @@ import { createElement } from 'react'
 import { apply, bindTaskPanelActions, inject, StartAction } from '../lib/client/index.js'
 import type { StartProps } from '../lib/client/index.js'
 import { SessionTaskView, TaskPanel } from '../lib/client/task-panel.js'
-import type { TaskPanelSource } from '../lib/client/task-panel.js'
+import type { TaskPanelSource } from '../lib/task-center/panel.js'
 import { MemoryTaskLogStore, TaskRepository } from '../lib/task-center/index.js'
 import type { TaskProjection } from '../lib/task-center/index.js'
 import { record } from '../scripts/data.mts'
@@ -26,7 +26,7 @@ function factory(path: string, modules = new Map<string, unknown>()): unknown {
     load(value: unknown) {
       const declaration = record(value)
       const create = declaration.factory
-      assert.ok(typeof create === 'function')
+      assert.ok(isFactory(create))
       const result: unknown = create((name: string): unknown => {
         if (modules.has(name)) return modules.get(name)
         if (name === '@deepseek-ai/dsh-client-ui-slots' || name === '@deepseek-ai/dsh-client-ui-slots/client') {
@@ -35,12 +35,16 @@ function factory(path: string, modules = new Map<string, unknown>()): unknown {
           modules.set('@deepseek-ai/dsh-client-ui-slots/client', exports)
           return exports
         }
-        return require(name)
+        const resolved: unknown = require(name)
+        return resolved
       })
       loaded = result
     },
   } } }, { timeout: 2000 })
   return loaded
+}
+function isFactory(value: unknown): value is (resolve: (name: string) => unknown) => unknown {
+  return typeof value === 'function'
 }
 function renderer(value: unknown): value is { SlotRegistry: new (ctx: Context) => SlotRegistry } {
   return typeof value === 'object' && value !== null && 'SlotRegistry' in value && typeof value.SlotRegistry === 'function'
@@ -65,7 +69,7 @@ class LocaleFixture extends Service {
   }
 }
 
-test('Client factory: official slot registers lazily and disposes with its declaration and plugin', async () => {
+void test('Client factory: official slot registers lazily and disposes with its declaration and plugin', async () => {
   const ctx = new Context()
   let scopedSession: string | undefined
   let sourceListener: (() => void) | undefined
@@ -73,7 +77,7 @@ test('Client factory: official slot registers lazily and disposes with its decla
   const opened: string[] = []
   const continued: string[] = []
   const source: TaskPanelSource = {
-    forSession: sessionId => { scopedSession = sessionId; return source },
+    forSession: (sessionId) => { scopedSession = sessionId; return source },
     getSnapshot: () => ({ kind: 'unavailable' }),
     subscribe: (_, listener) => { sourceListener = listener; return () => { unsubscribeCount++ } },
     actions: {
@@ -112,7 +116,7 @@ test('Client factory: official slot registers lazily and disposes with its decla
     Reflect.apply(actions.onContinue, undefined, ['root', 'session-registered'])
     assert.deepEqual(opened, ['root'])
     assert.deepEqual(continued, ['root'])
-    const unsubscribe = Reflect.apply(source.subscribe, undefined, [{}, () => {}])
+    const unsubscribe = source.subscribe({}, () => {})
     assert.equal(typeof sourceListener, 'function')
     sourceListener?.()
     unsubscribe()
@@ -150,14 +154,23 @@ const projection = (status: TaskProjection['tasks'][number]['status'] = 'active'
   leases: [{ id: 'lease', taskId: 'root', path: '/tmp/task-root', kind: 'worktree', status: 'released' }],
 })
 
-test('Task panel renders loading, error, and empty states', () => {
+void test('Task panel renders loading, error, and empty states', () => {
   assert.match(renderToStaticMarkup(createElement(TaskPanel, { data: { kind: 'loading' } })), /Loading tasks/)
   assert.match(renderToStaticMarkup(createElement(TaskPanel, { data: { kind: 'error', message: 'disk unavailable' } })), /disk unavailable/)
   assert.match(renderToStaticMarkup(createElement(TaskPanel)), /Task source unavailable/)
-  assert.match(renderToStaticMarkup(createElement(TaskPanel, { projection: { revision: 0, tasks: [], sessions: [], attempts: [], artifacts: [], integrations: [], leases: [] } })), /No tasks yet/)
+  const emptyProjection = {
+    revision: 0,
+    tasks: [],
+    sessions: [],
+    attempts: [],
+    artifacts: [],
+    integrations: [],
+    leases: [],
+  }
+  assert.match(renderToStaticMarkup(createElement(TaskPanel, { projection: emptyProjection })), /No tasks yet/)
 })
 
-test('Task panel and Session view consume one projection tree and show blocked/status/artifact evidence', () => {
+void test('Task panel and Session view consume one projection tree and show blocked/status/artifact evidence', () => {
   const view = projection('blocked')
   const panelMarkup = renderToStaticMarkup(createElement(TaskPanel, { projection: view, expandedIds: new Set(['root']) }))
   const sessionMarkup = renderToStaticMarkup(createElement(SessionTaskView, { projection: view, taskId: 'root', expandedIds: new Set(['root']) }))
@@ -180,7 +193,7 @@ test('Task panel and Session view consume one projection tree and show blocked/s
 
 const createTask = (id: string, parentId: string | null = null) => ({ type: 'task.create', id, parentId, title: id, goal: id, scope: ['client'], acceptance: ['record evidence'], dependencyIds: [] })
 
-test('mock TaskLogStore projection is identical in the panel and Session view', async () => {
+void test('mock TaskLogStore projection is identical in the panel and Session view', async () => {
   const store = new MemoryTaskLogStore()
   const repository = new TaskRepository(store)
   await repository.dispatch(createTask('root'))
@@ -197,7 +210,7 @@ test('mock TaskLogStore projection is identical in the panel and Session view', 
   }
 })
 
-test('UI is an editable explicit request, preserves insertion revision and never submits', async () => {
+void test('UI is an editable explicit request, preserves insertion revision and never submits', async () => {
   const ctx = new Context()
   try {
     const module = factory(require.resolve('@deepseek-ai/dsh-client-ui-renderer/client'))
