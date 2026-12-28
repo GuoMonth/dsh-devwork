@@ -11,4 +11,5 @@ export * from './providers/index.js'
 export * from './delivery.js'
 
 export * from './panel.js'
+export * from './remote.js'
 export * from './host.js'

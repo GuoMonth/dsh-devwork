@@ -14,5 +14,7 @@ allowBuilds:
   '@deepseek-ai/dsh-subprocess-local': true
   # Native FFI library used by DSH JSONL durability and process helpers.
   koffi: true
+  # Installs the platform binary for local Git hooks managed via lefthook.yml.
+  lefthook: true
   # Persistent PTY backend used by DSH local terminal/subprocess plugins.
   node-pty: true

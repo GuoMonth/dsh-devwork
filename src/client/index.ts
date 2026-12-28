@@ -13,17 +13,29 @@ import type {} from '@deepseek-ai/dsh-api-session-controller/remote'
 import type {} from '@deepseek-ai/dsh-api-workspace-controller/remote'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { createElement } from 'react'
+import { devworkRemoteContribution } from '../task-center/remote.js'
+import { RemoteTaskPanelSource } from './remote-source.js'
 import { TaskPanelView } from './task-panel.js'
-import type { TaskPanelSource } from './task-panel.js'
-import type { TaskPanelSource as HostTaskPanelSource } from '../task-center/panel.js'
+import type { TaskPanelSource } from '../task-center/panel.js'
+
+export { RemoteTaskPanelSource } from './remote-source.js'
+export { devworkRemoteContribution } from '../task-center/remote.js'
+export type { DevworkClientRemote, DevworkRemoteNamespace } from '../task-center/remote.js'
 export { bindTaskPanelActions, defaultTaskPanelLabels, projectSessionTree, projectTaskTree, SessionTaskView, TaskPanel, TaskPanelTree, TaskPanelView, unavailableTaskPanelData } from './task-panel.js'
 export type { SessionTaskViewProps, TaskPanelActions, TaskPanelData, TaskPanelLabels, TaskPanelLocaleKey, TaskPanelProps, TaskPanelSource, TaskPanelTranslate, TaskPanelViewContext, TaskPanelTreeProps, TaskPanelViewProps } from './task-panel.js'
 
 const NS = 'dsh-devwork'
 type Key = 'start' | 'hint' | 'prompt' | 'panel' | 'create' | 'loading' | 'unavailable' | 'empty' | 'error' | 'session' | 'status' | 'blocked' | 'failed' | 'progress' | 'progressNone' | 'progressCompleted' | 'progressBlocked' | 'acceptance' | 'noAcceptance' | 'acceptancePending' | 'checks' | 'noChecks' | 'cleanup' | 'noCleanup' | 'artifacts' | 'noArtifacts' | 'pullRequest' | 'noPullRequest' | 'view' | 'authorize' | 'open' | 'continue' | 'expand' | 'collapse' | 'noSession' | 'noReason' | 'attempt' | 'children' | 'noTask'
 declare module '@deepseek-ai/dsh-client-ui-slots/client' { interface LocaleNamespaceMap { 'dsh-devwork': Key } }
-// Host integration provides taskPanelSource through the public Host bridge.
-declare module '@deepseek-ai/cordis' { interface Context { readonly taskPanelSource?: HostTaskPanelSource | undefined } }
+declare module '@deepseek-ai/cordis' {
+  interface Context {
+    readonly taskPanelSource?: TaskPanelSource | undefined
+  }
+  interface Events {
+    'connection/reset'(): void
+  }
+}
+
 export const inject = ['slots', 'locale']
 export type StartProps = Pick<PropsRuntime<'conversation.input.left'>, 'inputActions'> & PropsLocale<typeof NS>
 
@@ -37,8 +49,31 @@ export function StartAction({ inputActions, t }: StartProps) {
   }, t('start'))
 }
 
-/** Thin UI: insert an editable, explicit opt-in; never submit or create agents. */
+/** Thin UI: insert an editable, explicit opt-in; bridge live Host tasks over `ctx.remote` when present. */
 export function apply(ctx: Context): void {
+  const remoteSource = new RemoteTaskPanelSource()
+  ctx.effect(() => () => { remoteSource.dispose() }, 'devwork.client.remoteSource')
+
+  ctx.inject(['remote'], (remoteCtx) => {
+    let active = true
+    const mounted = remoteCtx.remote.$mount(devworkRemoteContribution)
+    void mounted.then(() => {
+      if (!active) return
+      const api = remoteCtx.get('remote:devwork') ?? remoteCtx.remote.devwork
+      remoteSource.attach(api)
+    }, () => {
+      // Remote mount failed or was cancelled; panel stays gracefully unavailable.
+    })
+    const stopReset = remoteCtx.on('connection/reset', () => { remoteSource.refresh() })
+    remoteCtx.effect(() => async () => {
+      active = false
+      stopReset()
+      remoteSource.detach()
+      const unmount = await mounted.catch(() => undefined)
+      await unmount?.()
+    }, 'devwork.client.remote')
+  })
+
   ctx.effect(() => ctx.locale.register(NS, {
     en: {
       start: 'Devwork', hint: 'Draft a local task request; edit before sending.', prompt: '\nCreate a Devwork task for this goal.\nGoal: \nAssign one active executor and keep progress, status, review decisions and acceptance evidence in this conversation.\n',
@@ -50,8 +85,15 @@ export function apply(ctx: Context): void {
     },
   }), 'devwork.client.locale')
   ctx.slots.inject('conversation.input.left', () => ctx.slots.register({ name: 'conversation.input.left', id: 'guomonth-devwork-start', order: 20, locale: NS }, StartAction))
-  ctx.slots.inject('conversation.view', () => ctx.slots.register({ name: 'conversation.view', id: 'guomonth-devwork-task-panel', order: 70, label: 'Tasks', locale: NS, inject: (sessionId) => {
-    const source = ctx.get('taskPanelSource')
-    return { taskPanelSource: source?.forSession?.(sessionId) ?? source }
-  } }, TaskPanelSlot))
+  ctx.slots.inject('conversation.view', () => ctx.slots.register({
+    name: 'conversation.view',
+    id: 'guomonth-devwork-task-panel',
+    order: 70,
+    label: 'Tasks',
+    locale: NS,
+    inject: (sessionId) => {
+      const source = ctx.get('taskPanelSource') ?? remoteSource
+      return { taskPanelSource: source.forSession?.(sessionId) ?? source }
+    },
+  }, TaskPanelSlot))
 }

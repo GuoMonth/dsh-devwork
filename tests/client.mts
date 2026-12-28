@@ -9,10 +9,10 @@ import type { SlotRegistry } from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type { PropsRenderSlots } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createElement } from 'react'
-import { apply, bindTaskPanelActions, inject, StartAction } from '../lib/client/index.js'
-import type { StartProps } from '../lib/client/index.js'
+import { apply, bindTaskPanelActions, devworkRemoteContribution, inject, StartAction } from '../lib/client/index.js'
+import type { DevworkRemoteNamespace, StartProps } from '../lib/client/index.js'
 import { SessionTaskView, TaskPanel } from '../lib/client/task-panel.js'
-import type { TaskPanelSource } from '../lib/task-center/panel.js'
+import type { TaskPanelData, TaskPanelSource } from '../lib/task-center/panel.js'
 import { MemoryTaskLogStore, TaskRepository } from '../lib/task-center/index.js'
 import type { TaskProjection } from '../lib/task-center/index.js'
 import { record } from '../scripts/data.mts'
@@ -248,5 +248,116 @@ void test('UI is an editable explicit request, preserves insertion revision and 
     assert.match(renderToStaticMarkup(createElement(StartAction, props)), /Devwork/)
     await feature.dispose()
     assert.equal(instance.dictionaries.has('dsh-devwork'), false)
+  } finally { await ctx.fiber.dispose() }
+})
+
+void test('Client bridges live Host snapshots and actions over optional ctx.remote and falls back cleanly', async () => {
+  const ctx = new Context()
+  const mounted: unknown[] = []
+  let unmounted = 0
+  let streamCount = 0
+  const calls: string[] = []
+  const initialData: TaskPanelData = { kind: 'ready', projection: projection('active') }
+  const updatedData: TaskPanelData = { kind: 'ready', projection: projection('completed') }
+
+  const devwork: DevworkRemoteNamespace = {
+    snapshot: async () => ({ ok: true, value: initialData }),
+    follow: (_view, signal) => {
+      streamCount += 1
+      let disposed = false
+      const frames: TaskPanelData[] = streamCount === 1 ? [initialData] : [updatedData]
+      let index = 0
+      return {
+        send: () => {},
+        end: () => {},
+        dispose: () => { disposed = true },
+        [Symbol.asyncIterator]: () => ({
+          next: async () => {
+            if (disposed || signal?.aborted) return { done: true, value: undefined }
+            const value = frames[index++]
+            if (value !== undefined) return { done: false, value }
+            await new Promise<void>((resolveWait) => {
+              signal?.addEventListener('abort', () => { resolveWait() }, { once: true })
+            })
+            return { done: true, value: undefined }
+          },
+        }),
+      }
+    },
+    create: async (request) => { calls.push(`create:${request.sessionId}`); return { ok: true, value: updatedData } },
+    open: async (request) => { calls.push(`open:${request.taskId}`); return { ok: true, value: { ok: true } } },
+    continue: async (request) => { calls.push(`continue:${request.taskId}`); return { ok: true, value: updatedData } },
+    view: async (request) => { calls.push(`view:${request.target.id}`); return { ok: true, value: { ok: true } } },
+    authorize: async (request) => { calls.push(`authorize:${request.integrationId}`); return { ok: true, value: { ok: true } } },
+  }
+
+  class RemoteFixture extends Service {
+    readonly devwork = devwork
+    constructor(parent: Context) { super(parent, 'remote') }
+    async $mount(contribution: unknown): Promise<() => Promise<void>> {
+      mounted.push(contribution)
+      await Promise.resolve()
+      return async () => { await Promise.resolve(); unmounted += 1 }
+    }
+  }
+
+  try {
+    const module = factory(require.resolve('@deepseek-ai/dsh-client-ui-renderer/client'))
+    assert.ok(renderer(module))
+    await ctx.plugin(module.SlotRegistry)
+    await ctx.plugin(LocaleFixture)
+    const feature = await ctx.plugin({ inject, apply })
+    const declarationFixture = (props: PropsRenderSlots<'conversation.input.left' | 'conversation.view'>) => { void props.renderSlot; return null }
+    const collapse = ctx.slots.register({ name: 'root', inject: () => ({}), children: { 'conversation.input.left': { kind: 'list', scope: 'session' }, 'conversation.view': { kind: 'list', scope: 'session' } } }, declarationFixture)
+    const entry = ctx.slots.entries('conversation.view')[0]
+    assert.ok(entry?.inject)
+    const face: unknown = Reflect.apply(entry.inject, undefined, ['session-root'])
+    assert.ok(typeof face === 'object' && face !== null && 'taskPanelSource' in face)
+    const source = (face as { readonly taskPanelSource: TaskPanelSource }).taskPanelSource
+
+    // Before remote is provided, source degrades cleanly to unavailable.
+    assert.deepEqual(source.getSnapshot({ sessionId: 'session-root' }), { kind: 'unavailable' })
+
+    // Subscribe, then provide ctx.remote; panel transitions smoothly to live Host projection.
+    let notifications = 0
+    const unsubscribe = source.subscribe({ sessionId: 'session-root' }, () => { notifications += 1 })
+    await ctx.plugin(RemoteFixture)
+    for (let i = 0; i < 30 && source.getSnapshot({ sessionId: 'session-root' }).kind !== 'ready'; i++) {
+      await new Promise(resolve => setTimeout(resolve, 1))
+    }
+    assert.equal(mounted.length, 1)
+    assert.equal(mounted[0], devworkRemoteContribution)
+    assert.ok(notifications > 0)
+    const first = source.getSnapshot({ sessionId: 'session-root' })
+    assert.equal(first.kind, 'ready')
+    if (first.kind === 'ready') assert.equal(first.projection.tasks[0]?.status, 'active')
+
+    // connection/reset restarts stream and reflects updated Host projection.
+    ctx.emit('connection/reset')
+    for (let i = 0; i < 30; i++) {
+      const current = source.getSnapshot({ sessionId: 'session-root' })
+      if (current.kind === 'ready' && current.projection.tasks[0]?.status === 'completed') break
+      await new Promise(resolve => setTimeout(resolve, 1))
+    }
+    const afterReset = source.getSnapshot({ sessionId: 'session-root' })
+    assert.equal(afterReset.kind, 'ready')
+    if (afterReset.kind === 'ready') assert.equal(afterReset.projection.tasks[0]?.status, 'completed')
+
+    // Actions delegate to devwork/* Remote endpoints; merge is not exposed on Client Remote.
+    await source.actions.create?.({ sessionId: 'session-root' }, { id: 'root' })
+    await source.actions.open?.('root', 'session-root', { sessionId: 'session-root' })
+    await source.actions.continue?.('root', 'session-root', { sessionId: 'session-root' })
+    const integration = initialData.projection.integrations[0]
+    assert.ok(integration)
+    await source.actions.view?.(integration, { sessionId: 'session-root' })
+    await source.actions.authorize?.('pr', { sessionId: 'session-root' })
+    assert.equal('merge' in source.actions, false)
+    assert.deepEqual(calls, ['create:session-root', 'open:root', 'continue:root', 'view:pr', 'authorize:pr'])
+
+    unsubscribe()
+    collapse()
+    await feature.dispose()
+    assert.equal(unmounted, 1)
+    assert.equal(source.getSnapshot({ sessionId: 'session-root' }).kind, 'unavailable')
   } finally { await ctx.fiber.dispose() }
 })

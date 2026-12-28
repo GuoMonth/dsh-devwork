@@ -60,6 +60,7 @@
       "platform": "web",
       "immediately": true,
       "inject": [
+        "@deepseek-ai/dsh-api-remotes",
         "@deepseek-ai/dsh-client-ui-conversation",
         "@deepseek-ai/dsh-client-locale",
         "@deepseek-ai/dsh-client-ui-renderer"
@@ -82,7 +83,7 @@
     "smoke": "node scripts/artifact-smoke.mts",
     "pack:check": "node scripts/pack-smoke.mts",
     "verify": "pnpm run fmt:check && pnpm run build && pnpm run lint && pnpm run typecheck && pnpm run test:fast && pnpm run test:integration:contract && pnpm run publint && pnpm run smoke",
-    "prepare": "pnpm run build",
+    "prepare": "node scripts/install-lefthook.mts && pnpm run build",
     "prepack": "pnpm run build",
     "prepublishOnly": "pnpm run verify",
     "test": "pnpm run test:fast",
@@ -100,6 +101,7 @@
     "@deepseek-ai/dsh-client-ui-renderer": "0.4.0-rc.1",
     "@deepseek-ai/dsh-client-ui-slots": "0.4.0-rc.1",
     "@deepseek-ai/dsh-subprocess": "0.4.0-rc.1",
+    "@deepseek-ai/dsh-typert-protocol": "0.4.0-rc.1",
     "react": "^19.3.1"
   },
   "devDependencies": {
@@ -150,6 +152,7 @@
     "@deepseek-ai/dsh-tool-agent-team": "0.4.0-rc.1",
     "@deepseek-ai/dsh-tool-bash": "0.4.0-rc.1",
     "@deepseek-ai/dsh-tools": "0.4.0-rc.1",
+    "@deepseek-ai/dsh-typert-protocol": "0.4.0-rc.1",
     "@deepseek-ai/dsh-util-code-language": "0.4.0-rc.1",
     "@deepseek-ai/dsh-util-file-drag": "0.4.0-rc.1",
     "@deepseek-ai/dsh-working-directory": "0.4.0-rc.1",
@@ -161,6 +164,7 @@
     "@types/node": "24.19.0",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
+    "lefthook": "2.1.12",
     "lexical": "0.49.0",
     "oxlint": "1.81.0",
     "oxlint-tsgolint": "7.0.2001",

@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Context } from '@deepseek-ai/cordis'
+import { remoteMethods } from '@deepseek-ai/dsh-typert-protocol'
 import {
+  DEVWORK_REMOTE_NAMESPACE,
+  devworkRemoteContribution,
   MockDeliveryProvider,
   MemoryTaskLogStore,
   TaskPanelHost,
@@ -99,6 +102,72 @@ void test('Host bridge is unavailable without explicit providers and preserves u
   try {
     assert.equal(host.getSnapshot().kind, 'unavailable')
     assert.equal(host.taskPanelSource.getSnapshot({ sessionId: 'selected' }).kind, 'unavailable')
+  } finally {
+    host.dispose()
+    await ctx.fiber.dispose()
+  }
+})
+
+void test('Host bridge exports official Typert Remote endpoints and streams live task updates', async () => {
+  const sessions = new MockSessions()
+  const repository = new TaskRepository(new MemoryTaskLogStore())
+  const agent = { id: 'mock-agent', execute: async (_request: AgentExecutionRequest) => ({ outcome: 'succeeded' }) }
+  const provider = new MockDeliveryProvider()
+  const opened: string[] = []
+  const viewed: string[] = []
+  const authorized: string[] = []
+  const ctx = new Context()
+  const host = new TaskPanelHost(ctx, {
+    repository,
+    providers: { sessions, agents: agent, delivery: [provider] },
+    workingDirectory: '/tmp/leader',
+    openSession: (external) => { opened.push(external) },
+    view: (target) => { viewed.push(target.id) },
+    authorizeMerge: (integration) => { authorized.push(integration.id) },
+  })
+  try {
+    await ready(host)
+    assert.equal(host.typertRemote.namespace, DEVWORK_REMOTE_NAMESPACE)
+    assert.equal(host.typertRemote.serviceKey, 'taskPanelHost')
+    const exported = remoteMethods(host).map(marker => marker.exportName ?? marker.method).sort()
+    const declared = devworkRemoteContribution.descriptors.map(descriptor => descriptor.method).sort()
+    assert.deepEqual(exported, ['authorize', 'continue', 'create', 'follow', 'open', 'snapshot', 'view'])
+    assert.deepEqual(exported, declared)
+    assert.equal(exported.includes('merge'), false)
+
+    const streamAbort = new AbortController()
+    const stream = host.remoteFollow(undefined, streamAbort.signal)[Symbol.asyncIterator]()
+    const initial = await stream.next()
+    assert.equal(initial.done, false)
+    assert.equal(initial.value.kind, 'ready')
+
+    const created = await host.remoteCreate({ sessionId: 'external:session:root', input: definition() }, new AbortController().signal)
+    assert.equal(created.kind, 'ready')
+    const streamed = await stream.next()
+    assert.equal(streamed.done, false)
+    assert.equal(streamed.value.kind, 'ready')
+    if (streamed.value.kind === 'ready') {
+      assert.deepEqual(streamed.value.projection.tasks.map(task => task.id), ['root', 'child-a', 'child-b'])
+    }
+
+    const snap = host.remoteSnapshot({ sessionId: 'external:session:root' }, new AbortController().signal)
+    assert.equal(snap.kind, 'ready')
+    assert.deepEqual(await host.remoteOpen({ taskId: 'root', sessionId: 'session:root' }, new AbortController().signal), { ok: true })
+    assert.deepEqual(opened, ['external:session:root'])
+    const continued = await host.remoteContinue({ taskId: 'child-a', sessionId: 'session:child-a' }, new AbortController().signal)
+    assert.equal(continued.kind, 'ready')
+    await host.delivery?.recordArtifact({ id: 'artifact', taskId: 'root', kind: 'commit', uri: 'commit:abc', commit: { sha: 'abc', branch: 'task/root' } })
+    await host.delivery?.createIntegration({ id: 'integration', taskId: 'root', artifactId: 'artifact', title: 'Root', provider: 'github', repository: 'owner/repo', sourceRef: 'task/root', targetRef: 'main', headSha: 'abc' })
+    const latest = host.getSnapshot()
+    if (latest.kind !== 'ready' || latest.projection.integrations[0] === undefined) throw new Error('Expected integration')
+    assert.deepEqual(await host.remoteView({ target: latest.projection.integrations[0] }, new AbortController().signal), { ok: true })
+    assert.deepEqual(await host.remoteAuthorize({ integrationId: 'integration' }, new AbortController().signal), { ok: true })
+    assert.deepEqual(viewed, ['integration'])
+    assert.deepEqual(authorized, ['integration'])
+
+    streamAbort.abort()
+    const ended = await stream.next()
+    assert.equal(ended.done, true)
   } finally {
     host.dispose()
     await ctx.fiber.dispose()
