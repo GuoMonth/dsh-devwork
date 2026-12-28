@@ -2,7 +2,8 @@
 
 - Build DSH Devwork as a local desktop developer experience on DSH's public plugin APIs.
 - Follow DSH 0.4.0-rc.1 Node engine baseline (^24.22.3 || >=26.13.1).
-- Use strict TypeScript 6.0.3 and type-aware `oxlint` (`.oxlintrc.json` / `.oxlintrc.format.json`) for all first-party code, including scripts and tests. Validate external data from unknown; do not bypass checks with explicit any, blanket casts, or suppression comments. Favor clear types over elaborate type-level machinery.
+- Use strict TypeScript 7.1.2 and type-aware `oxlint` (`.oxlintrc.json` / `.oxlintrc.format.json`) for all first-party code, including scripts, `tsdown.config.ts`, and tests. Validate external data from unknown; do not bypass checks with explicit any, blanket casts, or suppression comments. Favor clear types over elaborate type-level machinery.
+- Compile Host and Client TypeScript outputs with `tsc -b` and package the browser Client closure-factory bundle (`lib/client.js`) with `tsdown@0.23.13` (`tsdown.config.ts`).
 - Absorb Orca's engineering and interaction lessons; do not copy Orca source or depend on its runtime/services.
 - Preserve one primary Leader conversation. Favor a small useful coding/review flow over a general orchestration platform.
 - Fix each round to the Leader’s original Session directory and require the official workingDirectory to match. Never switch the Leader automatically. Directory-change events invalidate checks, diff bindings and feedback even after restoration; guard in-flight operations and verify official summary.cwd.

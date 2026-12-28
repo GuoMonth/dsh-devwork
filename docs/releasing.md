@@ -14,7 +14,7 @@ The source baseline is DSH `0.4.0-rc.1`, commit `a27af8b2726eccfcbdbffc1c79b5100
 | Resolvable plugin row | `cordis.patch.yml` inserts the published package name |
 | Cordis entry | `src/index.ts` exports `name` and `apply(ctx)` |
 | Shared runtime identity | Cordis is both a peer and a development dependency; no runtime bundling |
-| Prebuilt distribution | `prepack` builds JavaScript/declarations; `files` includes the patch and assets |
+| Prebuilt distribution | `prepack` compiles Host/Client JS + `.d.ts` via TypeScript `7.1.2` (`tsc -b`) and bundles `lib/client.js` via `tsdown@0.23.13` (`tsdown.config.ts`); `files` includes the patch and assets |
 | Git source installation | `prepare` builds standalone, without a DSH source checkout |
 | Plugin discovery | npm `dsh-plugin` keyword; add the GitHub repository topic `dsh-plugin` |
 | Plugin listing metadata | `icon` and `locale/en.json`, `locale/zh.json` provide `meta.title`/`meta.description` |
@@ -32,7 +32,7 @@ pnpm pack --dry-run
 
 These checks cover strict Host/Client/script/test types, task-center domain and Host bridge behavior, Client boundary scenarios, public exports, bundle metadata and importing the prebuilt tarball in an independent consumer. They use mock providers and do not prove real provider calls, model planning, permission UI or native desktop interaction. Before a release, install the tarball in the target DSH desktop and verify the task panel, Session actions, Artifact/PR views and user authorization flow. Recheck the public API whenever the DSH baseline changes.
 
-Upstream DSH `0.4.0-rc.1` fixed the `dsh-session-projection` declaration constraint, so no local declaration patch is needed while keeping `skipLibCheck: false` enabled.
+Upstream DSH `0.4.0-rc.1` fixed the `dsh-session-projection` declaration constraint, so no local declaration patch is needed while keeping `skipLibCheck: false` enabled under TypeScript `7.1.2`.
 
 ## GitHub alpha release
 

@@ -21,7 +21,7 @@
 
 ## 开发与试装
 
-基线为 DSH **0.4.0-rc.1**、Cordis **4.3.0**、React **19.3**。需要 **Node.js ^24.22.3 || >=26.13.1**（`.node-version` 固定 `24.22.3`），使用 **pnpm 11.28.5**。源码、脚本与测试均采用严格 TypeScript 6.0.3 及类型感知 `oxlint`。
+基线为 DSH **0.4.0-rc.1**、Cordis **4.3.0**、React **19.3**。需要 **Node.js ^24.22.3 || >=26.13.1**（`.node-version` 固定 `24.22.3`），使用 **pnpm 11.28.5**。源码、脚本与测试均采用严格 TypeScript **7.1.2** 及类型感知 `oxlint`，浏览器 Client 产物由 **`tsdown@0.23.13`**（`tsdown.config.ts`）打包。
 
 ```sh
 git clone https://github.com/GuoMonth/dsh-devwork.git
